@@ -128,6 +128,7 @@ import { PlanStep3Component } from './funding-plan/plan-step3/plan-step3.compone
 import { PlanStep4Component } from './funding-plan/plan-step4/plan-step4.component';
 import { PlanStep5Component } from './funding-plan/plan-step5/plan-step5.component';
 import { PlanStep6Component } from './funding-plan/plan-step6/plan-step6.component';
+import { FundingSubmissionsReadonlyComponent } from './funding-plan/plan-step6/funding-submissions-readonly/funding-submissions-readonly.component';
 import {
   ApproverNameRendererComponent
 } from './funding-request/workflow/approver-list/approver-name-renderer/approver-name-renderer.component';
@@ -389,6 +390,7 @@ export function combinedInitializerFactory(
 
 @NgModule({ declarations: [
         AppComponent,
+  FundingSubmissionsReadonlyComponent,
         SearchFilterComponent,
         FundingRequestTypeComponent,
         SearchPoolComponent,
