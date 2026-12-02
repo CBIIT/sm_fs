@@ -17,13 +17,28 @@
   </a>
   </div>
 
-<!--   <div *ngIf="data.grantNumber">
-    <a href="{{i2eURL+'fs/#/search/immediate?grantNum='+data.grantNumber}}" ngbTooltip="View Funding Document"
-      target="_blank" aria-label="View Funding Document" container="body">
-      <i class="far fa-file" aria-hidden="true"></i></a>
-  </div> -->
+<div *ngIf="data.grantNumber">
+    <a href="" (click)="confirmViewFundingDocument($event, fundingDocumentConfirmation)" ngbTooltip="View Funding Document"
+      aria-label="View Funding Document" container="body">
+      <i class="fas fa-file" aria-hidden="true"></i></a>
+  </div>
 
 
   <ng-content>
   </ng-content>
 </div>
+
+<ng-template #fundingDocumentConfirmation let-modal>
+  <div class="modal-header">
+    <h4 class="modal-title" id="funding-document-confirmation-title">WARNING!</h4>
+  </div>
+  <div class="modal-body">
+    <ngb-alert type="warning" [dismissible]="false">
+      <p class="mb-0">You are about to leave this page to go to the Grants sub-tab of Funding Selections. Any unsaved changes will be lost. Do you want to continue?</p>
+    </ngb-alert>
+  </div>
+  <div class="modal-footer d-flex justify-content-center">
+    <button type="button" class="btn btn-outline-secondary mx-5" (click)="modal.dismiss()">Cancel</button>
+    <button type="button" class="btn btn-primary mx-5" (click)="modal.close(true)">Ok, proceed</button>
+  </div>
+</ng-template>

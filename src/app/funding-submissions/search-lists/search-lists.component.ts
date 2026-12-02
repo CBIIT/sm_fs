@@ -1276,6 +1276,10 @@ export class SearchListsComponent implements OnInit, AfterViewInit, OnDestroy {
     return false;
   }
 
+  onFundingDocumentNavigationConfirmed(): void {
+    this.discardUnsavedDetailEdits();
+  }
+
   private discardUnsavedDetailEdits(): void {
     for (const compRef of this.detailComponentsByApplId.values()) {
       if (compRef?.instance?.forceDiscardAndClose && compRef.instance.hasUnsavedChanges?.()) {

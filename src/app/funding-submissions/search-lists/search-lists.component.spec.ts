@@ -198,6 +198,19 @@ describe('SearchListsComponent — unsaved-changes warning trigger coverage (FS-
     testWindow.$ = originalJquery;
   });
 
+  it('discards detail edits after document confirmation so the route guard does not prompt again', () => {
+    const detailRef = fakeDetailComponentRef(true);
+    const hasUnsavedChanges = spyOn(detailRef.instance, 'hasUnsavedChanges').and.returnValue(true);
+    detailRef.instance.forceDiscardAndClose.and.callFake(() => hasUnsavedChanges.and.returnValue(false));
+    (component as any).detailComponentsByApplId.set(100, detailRef);
+
+    component.onFundingDocumentNavigationConfirmed();
+
+    expect(detailRef.instance.forceDiscardAndClose).toHaveBeenCalledTimes(1);
+    expect(component.canDeactivate()).toBeTrue();
+    expect(modalServiceSpy.open).not.toHaveBeenCalled();
+  });
+
   describe('Bulk Edit selection restoration', () => {
     it('consumes selection state so a refreshed page does not restore it again', () => {
       const previousState = history.state;
