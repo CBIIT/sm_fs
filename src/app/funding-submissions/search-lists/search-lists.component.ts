@@ -22,6 +22,7 @@ import { FundingRequestErrorScopeService } from '../funding-request-error-scope.
 import { FundingSaveProgressService } from '../funding-save-progress.service';
 import { FundingWriteRecoveryService, isDefiniteFundingWriteRejection } from '../funding-write-recovery.service';
 import { DetailPriorityCoordinator } from './detail-priority-coordinator';
+import { unexpectedErrorMessage } from '../doc-pay-defaults';
 
 declare var $: any;
 
@@ -336,7 +337,9 @@ export class SearchListsComponent implements OnInit, AfterViewInit, OnDestroy {
             return;
           }
           this.logger.error(isJustification ? 'Justification PDF request failed' : 'Document PDF request failed', error);
-          this.setJustificationWarningMessage(isJustification ? 'Unable to generate the selected justification PDF.' : 'Unable to generate the selected document PDF.');
+          this.setJustificationWarningMessage(error.status === 404
+            ? (isJustification ? 'Unable to generate the selected justification PDF.' : 'Unable to generate the selected document PDF.')
+            : unexpectedErrorMessage(this.propertiesService.getProperty('TECH_SUPPORT_EMAIL')));
           this.cdr.markForCheck();
         }
       });
@@ -474,7 +477,9 @@ export class SearchListsComponent implements OnInit, AfterViewInit, OnDestroy {
         if (this.listId !== listId || this.listMetaVersion !== version) return;
         this.logger.error('Failed to load list detail', err);
         if (forRemoval) {
-          this.removalRefreshError = 'The removal could not be reconciled with the list. Retry refresh before saving another grant.';
+          this.removalRefreshError = err instanceof HttpErrorResponse
+            ? `${unexpectedErrorMessage(this.propertiesService.getProperty('TECH_SUPPORT_EMAIL'))} Retry refresh before saving another grant.`
+            : 'The removal could not be reconciled with the list. Retry refresh before saving another grant.';
           this.cdr.markForCheck();
         }
       }
@@ -1834,7 +1839,7 @@ export class SearchListsComponent implements OnInit, AfterViewInit, OnDestroy {
       error: (err) => {
         this.logger.error('Send grants to OEFIA failed', err);
         this.sendGrantsToOefiaSuccess = false;
-        this.sendGrantsToOefiaErrorMessage = 'Unable to send grants to OEFIA right now. Please try again.';
+        this.sendGrantsToOefiaErrorMessage = unexpectedErrorMessage(this.propertiesService.getProperty('TECH_SUPPORT_EMAIL'));
       }
     });
   }
@@ -1975,7 +1980,7 @@ export class SearchListsComponent implements OnInit, AfterViewInit, OnDestroy {
       },
       error: (err) => {
         this.logger.error('Send grants by DOC failed', err);
-        this.sendGrantsToDocsErrorMessage = 'Unable to send selected DOC grants to NCI Director right now. Please try again.';
+        this.sendGrantsToDocsErrorMessage = unexpectedErrorMessage(this.propertiesService.getProperty('TECH_SUPPORT_EMAIL'));
       }
     });
   }
@@ -2006,9 +2011,7 @@ export class SearchListsComponent implements OnInit, AfterViewInit, OnDestroy {
       },
       error: (err) => {
         this.logger.error('Send list to DOCs for review failed', err);
-        this.sendGrantsToDocsErrorMessage = this.sendGrantsFlow === 'byDoc'
-          ? 'Unable to send selected DOC grants to NCI Director right now. Please try again.'
-          : 'Unable to send the list to DOCs right now. Please try again.';
+        this.sendGrantsToDocsErrorMessage = unexpectedErrorMessage(this.propertiesService.getProperty('TECH_SUPPORT_EMAIL'));
       }
     });
   }
@@ -2142,7 +2145,7 @@ export class SearchListsComponent implements OnInit, AfterViewInit, OnDestroy {
     return error?.error?.errorMessage
       || error?.error?.message
       || error?.message
-      || 'Unable to remove grants from the list.';
+      || unexpectedErrorMessage(this.propertiesService.getProperty('TECH_SUPPORT_EMAIL'));
   }
 
   private getRemoveGrantsConflictError(error: any): string {

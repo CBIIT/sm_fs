@@ -20,7 +20,7 @@ import { roleNames } from '../../../service/role-names';
 import {
   applyDocPayDefaults, DOC_PAY_DEFAULTS_LOOKUP_ERROR, DOC_PAY_SELECTION_FIELDS, DocPayDefaultField, DocPayProvenance,
   docPayDefaultsLookupLogContext, DocPaySelectionField, DocPaySelections, isBlankSelection, isPayDecision,
-  requireDocPayDefaults, technicalSupportMailto, validateDocRecommendation
+  requireDocPayDefaults, technicalSupportMailto, unexpectedErrorMessage, validateDocRecommendation
 } from '../../doc-pay-defaults';
 import { FundingRequestErrorScopeService } from '../../funding-request-error-scope.service';
 import { FundingSaveProgressService } from '../../funding-save-progress.service';
@@ -744,6 +744,9 @@ export class BulkEditComponent implements OnInit, AfterViewInit, OnDestroy {
         return serverMessage;
       }
     }
+    if (error instanceof HttpErrorResponse) {
+      return unexpectedErrorMessage(this.propertiesService.getProperty('TECH_SUPPORT_EMAIL'));
+    }
     return typeof response.message === 'string' && response.message.trim()
       ? response.message
       : 'Unable to save the grant changes. Please try again.';
@@ -1100,6 +1103,17 @@ export class BulkEditComponent implements OnInit, AfterViewInit, OnDestroy {
     return technicalSupportMailto(this.propertiesService.getProperty('TECH_SUPPORT_EMAIL'));
   }
 
+  get unexpectedErrorMessage(): string {
+    return unexpectedErrorMessage(this.propertiesService.getProperty('TECH_SUPPORT_EMAIL'));
+  }
+
+  getBudgetCategoryErrorMessage(row: EditableBulkRow): string {
+    const error = this.grantBudgetOptions.state(row.applId)?.error;
+    return error instanceof HttpErrorResponse
+      ? `${unexpectedErrorMessage(this.propertiesService.getProperty('TECH_SUPPORT_EMAIL'))} The current selection is preserved.`
+      : 'Budget Categories could not be loaded. The current selection is preserved.';
+  }
+
   private needsDocPayDefaults(row: EditableBulkRow): boolean {
     return this.isDoNotPayDecisionValue(this.getLastSavedRow(row)?.docDecision)
       && isPayDecision(row.docDecision, this.decisionOptions);
@@ -1352,9 +1366,12 @@ export class BulkEditComponent implements OnInit, AfterViewInit, OnDestroy {
       }),
       catchError(error => {
         if (!isCurrent()) return of(false);
-        this.saveErrorMessage = readbacks.length && readbacks.every(readback => readback.outcome === 'saved')
+        const status = readbacks.length && readbacks.every(readback => readback.outcome === 'saved')
           ? 'Bulk changes were saved, but the saved values could not be refreshed. Retry refresh before saving those grants again.'
           : 'Some grant changes could not be refreshed. Retry refresh before saving those grants again.';
+        this.saveErrorMessage = error instanceof HttpErrorResponse
+          ? `${unexpectedErrorMessage(this.propertiesService.getProperty('TECH_SUPPORT_EMAIL'))} ${status}`
+          : status;
         this.logger.error('Failed to refresh saved bulk changes', error);
         this.recomputeCanSave();
         return of(false);

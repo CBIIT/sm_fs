@@ -24,8 +24,9 @@ import {
 } from '../../../table-cell-renderers/full-grant-number-renderer/full-grant-number-cell-renderer.component';
 import { DatatableThrottle } from '../../../utils/datatable-throttle';
 import { CancerActivityCellRendererComponent } from 'src/app/table-cell-renderers/cancer-activity-cell-renderer/cancer-activity-cell-renderer.component';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { FundingSubmDropdownLookupService } from '../../funding-subm-dropdown-lookup.service';
+import { unexpectedErrorMessage } from '../../doc-pay-defaults';
 
 declare var $: any;
 
@@ -603,7 +604,9 @@ allDataSelected(data: any[]): boolean {
       },
       error: (err) => {
         this.logger.error('Failed to load Add Grants list names', err);
-        this.saveToListErrorMessage = 'Unable to load available list names. Close and reopen this dialog to try again.';
+        this.saveToListErrorMessage = err instanceof HttpErrorResponse
+          ? unexpectedErrorMessage(this.propertiesService.getProperty('TECH_SUPPORT_EMAIL'))
+          : 'Unable to load available list names. Close and reopen this dialog to try again.';
       }
     });
   }
@@ -740,7 +743,7 @@ allDataSelected(data: any[]): boolean {
     if (error?.error === 'A Funding List must contain at least one grant.') {
       return error.error;
     }
-    return 'Unable to save the grant list.';
+    return unexpectedErrorMessage(this.propertiesService.getProperty('TECH_SUPPORT_EMAIL'));
   }
 
   get hasSelectedGrants(): boolean {

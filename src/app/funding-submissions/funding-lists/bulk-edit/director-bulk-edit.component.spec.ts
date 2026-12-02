@@ -82,7 +82,7 @@ describe('DirectorBulkEditComponent', () => {
           useValue: { queryParams: of({ listId: '39' }), snapshot: { queryParamMap: convertToParamMap({}) } }
         },
         { provide: Router, useValue: jasmine.createSpyObj('Router', ['navigate']) },
-        { provide: AppPropertiesService, useValue: { getProperty: () => '' } },
+        { provide: AppPropertiesService, useValue: { getProperty: (key: string) => key === 'TECH_SUPPORT_EMAIL' ? 'tech-support@example.test' : '' } },
         { provide: FundingSubmissionsService, useValue: fundingSubmissionsServiceSpy },
         { provide: NGXLogger, useValue: jasmine.createSpyObj('NGXLogger', ['debug', 'info', 'warn', 'error']) }
       ],
@@ -227,7 +227,7 @@ describe('DirectorBulkEditComponent', () => {
     fixture.detectChanges();
 
     expect(fundingSubmissionsServiceSpy.saveNciDecisions).toHaveBeenCalledTimes(1);
-    expect(component.loadErrorMessage).toBe('Unable to save Director Bulk Edit changes right now. Please try again.');
+    expect(component.loadErrorMessage).toBe('Something unexpected has happened, please contact tech support at tech-support@example.test.');
     expect(component.saveSuccessMessage).toBe('');
     expect(component.savingInProgress).toBeFalse();
     expect(getSaveButton().disabled).toBeFalse();

@@ -157,7 +157,8 @@ describe('FS-2251 standalone real Select2 rendering', () => {
     user = jasmine.createSpyObj('AppUserSessionService', ['hasRole']);
     user.hasRole.and.callFake(role => role === roleNames.OEFIA_CERTIFIER);
     const properties = jasmine.createSpyObj('AppPropertiesService', ['getProperty']);
-    properties.getProperty.and.returnValue('http://grant-viewer/');
+    properties.getProperty.and.callFake((key: string) =>
+      key === 'TECH_SUPPORT_EMAIL' ? 'tech-support@example.test' : 'http://grant-viewer/');
 
     await TestBed.configureTestingModule({
       imports: [FormsModule, RouterTestingModule, NgSelect2Module, NgbTooltipModule],
@@ -774,7 +775,8 @@ describe('GrantDetailComponent', () => {
     dropdownLookupServiceSpy.getDocNciSelections.and.returnValue(of([]));
 
     const propertiesServiceSpy = jasmine.createSpyObj('AppPropertiesService', ['getProperty']);
-    propertiesServiceSpy.getProperty.and.returnValue('http://grant-viewer/');
+    propertiesServiceSpy.getProperty.and.callFake((key: string) =>
+      key === 'TECH_SUPPORT_EMAIL' ? 'tech-support@example.test' : 'http://grant-viewer/');
 
     userSessionServiceSpy = jasmine.createSpyObj('AppUserSessionService', ['hasRole']);
     userSessionServiceSpy.hasRole.and.callFake((role: string) => role === roleNames.DOC_FUNDING_LIST_COR);
@@ -1484,8 +1486,7 @@ describe('GrantDetailComponent', () => {
     }
 
     describe('FS-2714 defaults lookup HTTP failures', () => {
-      const lookupMessage = 'We\'ve encountered an unexpected error retrieving grant data. '
-        + 'Please contact Technical Support for support.';
+      const lookupMessage = 'Something unexpected has happened, please contact tech support at support@example.gov.';
 
       function httpFailure(status: number, error: unknown = {
         errorMessage: 'ORA-06502 raw server failure', correlationId: 'corr-123',

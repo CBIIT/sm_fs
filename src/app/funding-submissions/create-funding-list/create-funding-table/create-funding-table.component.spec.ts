@@ -83,6 +83,8 @@ describe('CreateFundingTableComponent — Grant Search Results checkbox disable 
 
     const loaderServiceSpy = jasmine.createSpyObj('LoaderService', ['show', 'hide']);
     const propertiesServiceSpy = jasmine.createSpyObj('AppPropertiesService', ['getProperty']);
+    propertiesServiceSpy.getProperty.and.callFake((key: string) =>
+      key === 'TECH_SUPPORT_EMAIL' ? 'tech-support@example.test' : '');
     const routerSpy = jasmine.createSpyObj('Router', ['navigate']);
     modalRefSpy = jasmine.createSpyObj('NgbModalRef', ['close', 'dismiss']);
     const modalServiceSpy = jasmine.createSpyObj('NgbModal', ['open']);
@@ -201,7 +203,7 @@ describe('CreateFundingTableComponent — Grant Search Results checkbox disable 
 
       component.saveToList();
 
-      expect(component.saveToListErrorMessage).toBe('Unable to save the grant list.');
+      expect(component.saveToListErrorMessage).toBe('Something unexpected has happened, please contact tech support at tech-support@example.test.');
       expect(component.saveToListErrorMessage).not.toContain('/i2efsws');
       expect(component.saveToListErrorMessage).not.toContain('400');
       expect(component.saveToListErrorMessage).not.toContain('Unverified');
@@ -218,7 +220,7 @@ describe('CreateFundingTableComponent — Grant Search Results checkbox disable 
 
       component.saveToList();
 
-      expect(component.saveToListErrorMessage).toBe('Unable to save the grant list.');
+      expect(component.saveToListErrorMessage).toBe('Something unexpected has happened, please contact tech support at tech-support@example.test.');
       expect(component.saveToListErrorMessage).not.toContain('Unverified');
       expect(modalRefSpy.close).not.toHaveBeenCalled();
       expect(modalRefSpy.dismiss).not.toHaveBeenCalled();
@@ -449,7 +451,7 @@ describe('CreateFundingTableComponent — Grant Search Results checkbox disable 
 
         component.saveToList();
 
-        expect(component.saveToListErrorMessage).toBe('Unable to save the grant list.');
+        expect(component.saveToListErrorMessage).toBe('Something unexpected has happened, please contact tech support at tech-support@example.test.');
         expect(component.originalAmendmentConflictMessages).toEqual([]);
         expect(component.saveRejectedSummaryMessage).toBe('');
         expect(component.selectedRows.size).toBe(5);
