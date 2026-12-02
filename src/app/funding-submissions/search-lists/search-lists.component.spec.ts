@@ -156,7 +156,8 @@ describe('SearchListsComponent — unsaved-changes warning trigger coverage (FS-
     fundingSubmissionsServiceSpy.sendListToNciDirectorForReview.and.returnValue(of(1 as any));
 
     const propertiesServiceSpy = jasmine.createSpyObj('AppPropertiesService', ['getProperty']);
-    propertiesServiceSpy.getProperty.and.returnValue('http://example/');
+    propertiesServiceSpy.getProperty.and.callFake((key: string) =>
+      key === 'TECH_SUPPORT_EMAIL' ? 'tech-support@example.test' : 'http://example/');
     const loaderServiceSpy = jasmine.createSpyObj('LoaderService', ['show', 'hide']);
     const userSessionServiceSpy = jasmine.createSpyObj('AppUserSessionService', [
       'hasRole', 'getDocFundingSubmissionCoordinatorDocAbbrevs'
@@ -991,7 +992,7 @@ describe('SearchListsComponent — unsaved-changes warning trigger coverage (FS-
         component.onConfirmSendGrantsToOefia();
 
         expect(component.sendGrantsToOefiaErrorMessage)
-          .toBe('Unable to send grants to OEFIA right now. Please try again.');
+          .toBe('Something unexpected has happened, please contact tech support at tech-support@example.test');
         expect(component.sendGrantsToOefiaSuccess).toBeFalse();
         fixture.detectChanges();
         expect(fixture.nativeElement.querySelector('.alert-success')).toBeNull();
@@ -2206,7 +2207,8 @@ describe('SearchListsComponent — unsaved-changes warning trigger coverage (FS-
 
         expect(window.open).not.toHaveBeenCalled();
         expect(window.alert).not.toHaveBeenCalled();
-        expect(component.justificationWarningMessage).toBe('Unable to generate the selected justification PDF.');
+        expect(component.justificationWarningMessage)
+          .toBe('Something unexpected has happened, please contact tech support at tech-support@example.test');
         expect(loaderService.hide).toHaveBeenCalled();
       }));
     });

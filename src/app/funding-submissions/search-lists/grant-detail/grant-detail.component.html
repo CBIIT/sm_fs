@@ -165,7 +165,7 @@
                 Loading Budget Categories…
               </div>
               <div *ngIf="isFundingFieldsEditMode && !docFundingListCor && budgetCategoryStatus === 'error'" class="text-danger small">
-                Budget Categories could not be loaded. The current selection is preserved.
+                {{ getBudgetCategoryErrorMessage() }}
                 <button type="button" class="btn btn-link btn-sm" (click)="retryBudgetCategories()">Retry</button>
               </div>
               <div *ngIf="isFundingFieldsEditMode && !docFundingListCor && budgetCategoryStatus === 'ready' && budgetCategorySelectionUnresolved"
@@ -328,7 +328,7 @@
       </div>
       <div *ngIf="isFundingFieldsEditMode && docPayDefaultsError" class="text-danger small py-2" role="alert">
         <ng-container *ngIf="docPayDefaultsError === docPayDefaultsLookupError; else docPayDefaultsErrorText">
-          We've encountered an unexpected error retrieving grant data. Please contact
+          {{ unexpectedErrorMessage }}
           <a [href]="technicalSupportMailto">Technical Support</a> for support.
         </ng-container>
         <ng-template #docPayDefaultsErrorText>{{docPayDefaultsError}}</ng-template>

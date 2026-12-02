@@ -16,7 +16,7 @@ import { DocumentService } from '../../../service/document.service';
 import {
   applyDocPayDefaults, DOC_PAY_DEFAULTS_LOOKUP_ERROR, DOC_PAY_SELECTION_FIELDS, DocPayDefaultField, DocPayProvenance,
   docPayDefaultsLookupLogContext, DocPaySelectionField, DocPaySelections, isBlankSelection, isPayDecision,
-  requireDocPayDefaults, technicalSupportMailto, isWholeDollarAmount, isValidReductionPctForCalculation, parseExactDecimal, toFiniteNumberOrNull,
+  requireDocPayDefaults, technicalSupportMailto, unexpectedErrorMessage, isWholeDollarAmount, isValidReductionPctForCalculation, parseExactDecimal, toFiniteNumberOrNull,
   validateDocRecommendation
 } from '../../doc-pay-defaults';
 import { FundingRequestErrorScopeService } from '../../funding-request-error-scope.service';
@@ -397,7 +397,9 @@ export class GrantDetailComponent implements OnInit, OnChanges, OnDestroy {
         if (!this.isEditMode || this.editVersion !== editVersion || this.listId !== listId
           || this.data?.applId !== applId) return;
         this.docPriorityOptionsLoading = false;
-        this.docPriorityOptionsError = 'Unable to load DOC Priority options. Retry to select a priority.';
+        this.docPriorityOptionsError = error instanceof HttpErrorResponse
+          ? unexpectedErrorMessage(this.propertiesService.getProperty('TECH_SUPPORT_EMAIL'))
+          : 'Unable to load DOC Priority options. Retry to select a priority.';
         this.logger.error('Failed to load DOC Priority options', error, { listId, applId });
         this.cdr.detectChanges();
       }
@@ -575,6 +577,17 @@ export class GrantDetailComponent implements OnInit, OnChanges, OnDestroy {
 
   get technicalSupportMailto(): string {
     return technicalSupportMailto(this.propertiesService.getProperty('TECH_SUPPORT_EMAIL'));
+  }
+
+  get unexpectedErrorMessage(): string {
+    return unexpectedErrorMessage(this.propertiesService.getProperty('TECH_SUPPORT_EMAIL'));
+  }
+
+  getBudgetCategoryErrorMessage(): string {
+    const error = this.grantBudgetOptions.state(this.data?.applId)?.error;
+    return error instanceof HttpErrorResponse
+      ? `${unexpectedErrorMessage(this.propertiesService.getProperty('TECH_SUPPORT_EMAIL'))} The current selection is preserved.`
+      : 'Budget Categories could not be loaded. The current selection is preserved.';
   }
 
   private needsDocPayDefaults(): boolean {
@@ -1224,9 +1237,11 @@ export class GrantDetailComponent implements OnInit, OnChanges, OnDestroy {
         this.justificationFileError = null;
         this.loadJustificationData().subscribe(refreshed => {
           if (!isCurrent()) return;
-          if (!refreshed) {
+          if (refreshed === false || refreshed instanceof HttpErrorResponse) {
             this.savingInProgress = false;
-            this.justificationSaveError = 'Justification changes were saved, but the justification data could not be refreshed.';
+            this.justificationSaveError = refreshed instanceof HttpErrorResponse
+              ? `${unexpectedErrorMessage(this.propertiesService.getProperty('TECH_SUPPORT_EMAIL'))} Justification changes were saved, but the justification data could not be refreshed.`
+              : 'Justification changes were saved, but the justification data could not be refreshed.';
             this.cdr.detectChanges();
             return;
           }
@@ -1305,6 +1320,9 @@ export class GrantDetailComponent implements OnInit, OnChanges, OnDestroy {
       if (serverMessage) {
         return serverMessage;
       }
+    }
+    if (error instanceof HttpErrorResponse) {
+      return unexpectedErrorMessage(this.propertiesService.getProperty('TECH_SUPPORT_EMAIL'));
     }
     return typeof response.message === 'string' && response.message.trim()
       ? response.message
@@ -1737,9 +1755,12 @@ export class GrantDetailComponent implements OnInit, OnChanges, OnDestroy {
         this.priorityCoordinator?.endReadback(readback.listId, readback.data.applId);
         if (!this.isCurrentFundingSave(readback) || this.pendingFundingReadback !== readback) return;
         this.savingInProgress = false;
-        this.fundingRefreshError = readback.outcome === 'saved'
+        const status = readback.outcome === 'saved'
           ? 'Grant changes were saved, but the saved values could not be refreshed. Retry refresh before saving again.'
           : 'The grant could not be refreshed. Retry refresh before saving again.';
+        this.fundingRefreshError = error instanceof HttpErrorResponse
+          ? `${unexpectedErrorMessage(this.propertiesService.getProperty('TECH_SUPPORT_EMAIL'))} ${status}`
+          : status;
         this.logger.error('Failed to refresh saved grant changes', error);
         this.cdr.detectChanges();
       }
@@ -1756,7 +1777,7 @@ export class GrantDetailComponent implements OnInit, OnChanges, OnDestroy {
     this.loadJustificationData().subscribe();
   }
 
-  private loadJustificationData(): Observable<boolean> {
+  private loadJustificationData(): Observable<boolean | HttpErrorResponse> {
     if (!this.listId || !this.data?.applId) {
       this.justificationLoaded = true;
       return of(true);
@@ -1791,7 +1812,7 @@ export class GrantDetailComponent implements OnInit, OnChanges, OnDestroy {
         // Still flip the flag on error so a failed fetch never permanently disables Edit.
         this.justificationLoaded = true;
         this.cdr.detectChanges();
-        return of(false);
+        return of(err instanceof HttpErrorResponse ? err : false);
       })
     );
   }

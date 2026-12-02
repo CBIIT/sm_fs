@@ -135,7 +135,8 @@ describe('BulkEditComponent', () => {
     ]));
 
     const propertiesServiceSpy = jasmine.createSpyObj('AppPropertiesService', ['getProperty']);
-    propertiesServiceSpy.getProperty.and.returnValue('http://example/');
+    propertiesServiceSpy.getProperty.and.callFake((key: string) =>
+      key === 'TECH_SUPPORT_EMAIL' ? 'tech-support@example.test' : 'http://example/');
 
     await TestBed.configureTestingModule({
       imports: [FormsModule, NgbTooltipModule],
@@ -572,8 +573,7 @@ describe('BulkEditComponent', () => {
     });
 
     describe('FS-2714 defaults lookup HTTP failures', () => {
-      const lookupMessage = 'We\'ve encountered an unexpected error retrieving grant data. '
-        + 'Please contact Technical Support for support.';
+      const lookupMessage = 'Something unexpected has happened, please contact tech support at support@example.gov';
 
       function defaultsAlert(): HTMLElement {
         fixture.detectChanges();

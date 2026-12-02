@@ -136,6 +136,10 @@ export function technicalSupportMailto(techSupportEmail: string): string {
   return 'mailto:' + techSupportEmail + '?subject=Funding Selections';
 }
 
+export function unexpectedErrorMessage(techSupportEmail: string): string {
+  return `Something unexpected has happened, please contact tech support at ${techSupportEmail}`;
+}
+
 export interface DocPayDefaultsLookupLogContext {
   operation: 'getDocPayDefaults';
   listId: number;

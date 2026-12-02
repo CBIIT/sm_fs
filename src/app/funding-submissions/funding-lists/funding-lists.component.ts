@@ -11,6 +11,7 @@ import { Select2OptionData } from 'ng-select2';
 import { AppPropertiesService, LoaderService } from '@cbiit/i2ecui-lib';
 import { AppUserSessionService } from '../../service/app-user-session.service';
 import { roleNames } from '../../service/role-names';
+import { unexpectedErrorMessage } from '../doc-pay-defaults';
 import {
   FundingSubmissionListGrantDto,
   FundingSubmissionNciDecisionRequestDto,
@@ -605,7 +606,7 @@ export class FundingListsComponent implements OnInit, AfterViewInit, OnDestroy {
     const status = Number(err?.status);
     if (status === 403) return 'You are not authorized to lock NCI Director decisions.';
     if (status === 409) return 'There are no Approve or Reject decisions available to lock. They may already be locked.';
-    return 'Unable to lock NCI Director decisions right now. Please try again.';
+    return unexpectedErrorMessage(this.propertiesService.getProperty('TECH_SUPPORT_EMAIL'));
   }
 
   ngOnDestroy(): void {
@@ -832,7 +833,7 @@ export class FundingListsComponent implements OnInit, AfterViewInit, OnDestroy {
       },
       error: err => {
         this.logger.error('Failed to load funding list detail', err);
-        this.loadErrorMessage = 'Unable to load funding list data right now. Please try again.';
+        this.loadErrorMessage = unexpectedErrorMessage(this.propertiesService.getProperty('TECH_SUPPORT_EMAIL'));
         this.clearListData();
       }
     });
@@ -1381,7 +1382,7 @@ export class FundingListsComponent implements OnInit, AfterViewInit, OnDestroy {
       error: err => {
         if (this.listId !== listId) return;
         this.logger.error('Failed to refresh saved NCI Director decisions', err);
-        this.loadErrorMessage = 'The decision was saved, but its details could not be refreshed. Please refresh the page to see the latest decision details.';
+        this.loadErrorMessage = `${unexpectedErrorMessage(this.propertiesService.getProperty('TECH_SUPPORT_EMAIL'))} The decision was saved, but its details could not be refreshed. Please refresh the page to see the latest decision details.`;
       }
     });
   }
@@ -1399,7 +1400,7 @@ export class FundingListsComponent implements OnInit, AfterViewInit, OnDestroy {
     if (status === 403) return 'You are not authorized to save NCI Director decisions.';
     if (status === 404) return 'Funding list or active membership was not found.';
     if (status === 409) return 'This grant is locked or no longer eligible for updates.';
-    return 'Unable to save NCI Director decision right now. Please try again.';
+    return unexpectedErrorMessage(this.propertiesService.getProperty('TECH_SUPPORT_EMAIL'));
   }
 
   get grantDecisionModalTitle(): string {

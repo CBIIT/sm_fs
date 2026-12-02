@@ -114,7 +114,7 @@ describe('FundingListsComponent', () => {
         },
         {
           provide: AppPropertiesService,
-          useValue: { getProperty: () => '' }
+          useValue: { getProperty: (key: string) => key === 'TECH_SUPPORT_EMAIL' ? 'tech-support@example.test' : '' }
         },
         {
           provide: LoaderService,
@@ -1071,7 +1071,7 @@ describe('FundingListsComponent', () => {
 
       component.onProceedConfirmDecisions();
 
-      expect(component.lockErrorMessage).toBe('Unable to lock NCI Director decisions right now. Please try again.');
+      expect(component.lockErrorMessage).toBe('Something unexpected has happened, please contact tech support at tech-support@example.test');
     });
 
     it('blocks Bulk Decision when a selected applId is locked in the refreshed grants', () => {

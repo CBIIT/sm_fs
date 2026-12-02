@@ -81,7 +81,7 @@
     <div *ngIf="docPayDefaultsLoading && showSaveProgressMessages" class="text-muted small mb-2" role="status">Loading DOC Pay defaults...</div>
     <div *ngIf="docPayDefaultsError" class="text-danger small mb-2" role="alert">
       <ng-container *ngIf="docPayDefaultsError === docPayDefaultsLookupError; else docPayDefaultsErrorText">
-        We've encountered an unexpected error retrieving grant data. Please contact
+        {{ unexpectedErrorMessage }}
         <a [href]="technicalSupportMailto">Technical Support</a> for support.
       </ng-container>
       <ng-template #docPayDefaultsErrorText>{{docPayDefaultsError}}</ng-template>
@@ -203,7 +203,7 @@
             </ng-select2>
             <div *ngIf="getBudgetCategoryStatus(data) === 'loading' && showSaveProgressMessages" class="small">Loading Budget Categories…</div>
             <div *ngIf="getBudgetCategoryStatus(data) === 'error'" class="text-danger small">
-              Budget Categories could not be loaded. The current selection is preserved.
+              {{ getBudgetCategoryErrorMessage(data) }}
               <button type="button" class="btn btn-link btn-sm" (click)="retryBudgetCategories(data)">Retry</button>
             </div>
             <div *ngIf="getBudgetCategoryStatus(data) === 'ready' && isBudgetCategoryUnresolved(data)" class="text-danger small">

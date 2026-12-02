@@ -5,6 +5,7 @@ import { Subject } from 'rxjs';
 import { DataTableDirective } from 'angular-datatables';
 import { FullGrantNumberCellRendererComponent } from '../../../table-cell-renderers/full-grant-number-renderer/full-grant-number-cell-renderer.component';
 import { AppPropertiesService } from '@cbiit/i2ecui-lib';
+import { unexpectedErrorMessage } from '../../doc-pay-defaults';
 import {
   FundingSubmissionListGrantDto,
   FundingSubmissionNciDecisionRequestDto,
@@ -408,7 +409,7 @@ export class DirectorBulkEditComponent implements OnInit, AfterViewInit, OnDestr
     if (status === 403) return 'You are not authorized to save NCI Director decisions.';
     if (status === 404) return 'Funding list or active membership was not found.';
     if (status === 409) return 'One or more grants are locked or no longer eligible for updates.';
-    return 'Unable to save Director Bulk Edit changes right now. Please try again.';
+    return unexpectedErrorMessage(this.propertiesService.getProperty('TECH_SUPPORT_EMAIL'));
   }
 
   private recomputeCanSave(): void {
@@ -481,7 +482,7 @@ export class DirectorBulkEditComponent implements OnInit, AfterViewInit, OnDestr
       },
       error: (err) => {
         this.logger.error('Failed to load grants for Director Bulk Edit', err);
-        this.loadErrorMessage = 'Unable to load selected grants right now. Please return to the list and try again.';
+        this.loadErrorMessage = unexpectedErrorMessage(this.propertiesService.getProperty('TECH_SUPPORT_EMAIL'));
         this.setRows([]);
       }
     });
