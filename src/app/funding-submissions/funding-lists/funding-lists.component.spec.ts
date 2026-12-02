@@ -1346,6 +1346,73 @@ describe('FundingListsComponent FS-2408 grant-number filter (rendered template)'
     fixture.detectChanges();
   };
 
+  fdescribe('empty tab state', () => {
+    beforeEach(() => {
+      spyOn(TestBed.inject(AppUserSessionService), 'hasRole')
+        .and.callFake(role => role === roleNames.NCI_DIRECTOR);
+    });
+
+    it('shows the empty message and hides filters and results for each empty tab', () => {
+      const root = fixture.nativeElement as HTMLElement;
+      const content = root.querySelector('.grant-tab-content') as HTMLElement;
+      component.grants = [];
+
+      for (const tab of component.tabs) {
+        component.selectTab(tab.id);
+        fixture.detectChanges();
+
+        expect(root.querySelector('p[role="status"]')?.textContent.trim())
+          .toBe('There are currently no grants in this tab');
+        expect(root.querySelector('p[role="status"]').classList.contains('fst-italic')).toBeTrue();
+        expect(content.hidden).toBeTrue();
+        expect(content.contains(root.querySelector('.doc-filters'))).toBeTrue();
+        expect(content.contains(root.querySelector('.grant-number-filter'))).toBeTrue();
+        expect(content.contains(root.querySelector('.results'))).toBeTrue();
+        expect(root.querySelector('.overview').closest('[hidden]')).toBeNull();
+        expect(root.querySelector('.tabs').closest('[hidden]')).toBeNull();
+      }
+    });
+
+    it('restores populated tab content without recreating the table when switching tabs', () => {
+      const root = fixture.nativeElement as HTMLElement;
+      const content = root.querySelector('.grant-tab-content') as HTMLElement;
+      const table = root.querySelector('table[datatable]');
+      component.grants = [buildGrant({ nciDecision: 'Approve' })];
+      fixture.detectChanges();
+
+      const tabs = Array.from(root.querySelectorAll<HTMLButtonElement>('.tab-btn'));
+      tabs.find(button => button.textContent.includes('On Hold')).click();
+      fixture.detectChanges();
+      expect(content.hidden).toBeTrue();
+      expect(root.querySelector('p[role="status"]')).not.toBeNull();
+
+      tabs.find(button => button.textContent.includes('Approved')).click();
+      fixture.detectChanges();
+      expect(content.hidden).toBeFalse();
+      expect(root.querySelector('p[role="status"]')).toBeNull();
+      expect(root.querySelector('table[datatable]')).toBe(table);
+      expect(component.filteredGrants.length).toBe(1);
+    });
+
+    it('keeps filters and results visible when a populated tab has no search matches', () => {
+      const root = fixture.nativeElement as HTMLElement;
+      component.grants = [buildGrant()];
+      component.selectTab('approved');
+      component.grantNumbers = 'R01CA999999';
+      component.searchGrantNumbers();
+      fixture.detectChanges();
+
+      expect(component.filteredGrants.length).toBe(0);
+      expect(component.getTabCount('approved')).toBe(1);
+      expect((root.querySelector('.grant-tab-content') as HTMLElement).hidden).toBeFalse();
+      expect(root.querySelector('p[role="status"]')).toBeNull();
+
+      resetButton().click();
+      fixture.detectChanges();
+      expect(component.filteredGrants.length).toBe(1);
+    });
+  });
+
   it('renders the Filter and Search heading with a decorative rule after the tabs', () => {
     const root = fixture.nativeElement as HTMLElement;
     const headings = Array.from(root.querySelectorAll('h1, h2, h3, h4, h5, h6'));

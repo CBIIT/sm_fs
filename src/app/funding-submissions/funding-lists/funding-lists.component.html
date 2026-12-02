@@ -97,6 +97,11 @@
     </button>
   </section>
 
+  <p *ngIf="getTabCount(selectedTab) === 0" class="font-italic" role="status">
+    There are currently no grants in this tab
+  </p>
+
+  <div class="grant-tab-content" [hidden]="getTabCount(selectedTab) === 0">
   <div class="d-flex align-items-center mb-3">
     <h2 class="h3 mb-0 me-3 flex-shrink-0">Filter and Search</h2>
     <hr class="flex-grow-1" aria-hidden="true">
@@ -219,4 +224,5 @@
       </ng-template>
     </div>
   </section>
+  </div>
 </div>
