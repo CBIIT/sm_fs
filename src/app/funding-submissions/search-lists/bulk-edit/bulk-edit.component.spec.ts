@@ -573,7 +573,7 @@ describe('BulkEditComponent', () => {
     });
 
     describe('FS-2714 defaults lookup HTTP failures', () => {
-      const lookupMessage = 'Something unexpected has happened, please contact tech support at support@example.gov.';
+      const lookupMessage = 'Something unexpected has happened, please contact tech support at support@example.gov';
 
       function defaultsAlert(): HTMLElement {
         fixture.detectChanges();

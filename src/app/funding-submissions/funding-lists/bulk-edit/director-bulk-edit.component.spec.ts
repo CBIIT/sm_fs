@@ -227,7 +227,7 @@ describe('DirectorBulkEditComponent', () => {
     fixture.detectChanges();
 
     expect(fundingSubmissionsServiceSpy.saveNciDecisions).toHaveBeenCalledTimes(1);
-    expect(component.loadErrorMessage).toBe('Something unexpected has happened, please contact tech support at tech-support@example.test.');
+    expect(component.loadErrorMessage).toBe('Something unexpected has happened, please contact tech support at tech-support@example.test');
     expect(component.saveSuccessMessage).toBe('');
     expect(component.savingInProgress).toBeFalse();
     expect(getSaveButton().disabled).toBeFalse();

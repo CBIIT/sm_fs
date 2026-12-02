@@ -979,7 +979,7 @@ describe('SearchListsComponent — unsaved-changes warning trigger coverage (FS-
         component.onConfirmSendGrantsToOefia();
 
         expect(component.sendGrantsToOefiaErrorMessage)
-          .toBe('Something unexpected has happened, please contact tech support at tech-support@example.test.');
+          .toBe('Something unexpected has happened, please contact tech support at tech-support@example.test');
         expect(component.sendGrantsToOefiaSuccess).toBeFalse();
         fixture.detectChanges();
         expect(fixture.nativeElement.querySelector('.alert-success')).toBeNull();
@@ -2195,7 +2195,7 @@ describe('SearchListsComponent — unsaved-changes warning trigger coverage (FS-
         expect(window.open).not.toHaveBeenCalled();
         expect(window.alert).not.toHaveBeenCalled();
         expect(component.justificationWarningMessage)
-          .toBe('Something unexpected has happened, please contact tech support at tech-support@example.test.');
+          .toBe('Something unexpected has happened, please contact tech support at tech-support@example.test');
         expect(loaderService.hide).toHaveBeenCalled();
       }));
     });

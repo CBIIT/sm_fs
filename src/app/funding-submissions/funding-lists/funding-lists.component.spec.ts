@@ -1071,7 +1071,7 @@ describe('FundingListsComponent', () => {
 
       component.onProceedConfirmDecisions();
 
-      expect(component.lockErrorMessage).toBe('Something unexpected has happened, please contact tech support at tech-support@example.test.');
+      expect(component.lockErrorMessage).toBe('Something unexpected has happened, please contact tech support at tech-support@example.test');
     });
 
     it('blocks Bulk Decision when a selected applId is locked in the refreshed grants', () => {

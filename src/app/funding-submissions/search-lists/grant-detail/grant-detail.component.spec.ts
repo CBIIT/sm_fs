@@ -1486,7 +1486,7 @@ describe('GrantDetailComponent', () => {
     }
 
     describe('FS-2714 defaults lookup HTTP failures', () => {
-      const lookupMessage = 'Something unexpected has happened, please contact tech support at support@example.gov.';
+      const lookupMessage = 'Something unexpected has happened, please contact tech support at support@example.gov';
 
       function httpFailure(status: number, error: unknown = {
         errorMessage: 'ORA-06502 raw server failure', correlationId: 'corr-123',
