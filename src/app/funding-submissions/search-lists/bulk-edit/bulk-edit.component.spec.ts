@@ -577,8 +577,10 @@ describe('BulkEditComponent', () => {
 
       function defaultsAlert(): HTMLElement {
         fixture.detectChanges();
+        const message = component.docPayDefaultsError === component.docPayDefaultsLookupError
+          ? component.unexpectedErrorMessage : component.docPayDefaultsError;
         return Array.from<HTMLElement>(fixture.nativeElement.querySelectorAll('[role="alert"]'))
-          .find(alert => alert.textContent.includes('Retry defaults'));
+          .find(alert => alert.textContent.replace(/\s+/g, ' ').includes(message));
       }
 
       beforeEach(() => {
@@ -622,7 +624,7 @@ describe('BulkEditComponent', () => {
           expect(component.canSave).toBeTrue();
           component.onSave();
           expect(fundingSubmissionsServiceSpy.bulkUpdateListGrants).not.toHaveBeenCalled();
-          expect(alert.querySelector('button').textContent).toContain('Retry defaults');
+          expect(alert.querySelector('button')).toBeNull();
           fundingSubmissionsServiceSpy.getDocPayDefaults.and.returnValue(of(defaultRows));
           component.loadDocPayDefaults();
           expect(component.docPayDefaultsError).toBe('');
@@ -2470,7 +2472,10 @@ describe('BulkEditComponent', () => {
       expect(component.savedChangesNeedRefresh).toBeTrue();
       expect(component.saveErrorMessage).toContain('Retry refresh');
       expect(TestBed.inject(FundingWriteRecoveryService).get(component.listId, 100)?.state).toBe('saved');
-      expect(fixture.nativeElement.textContent).toContain('Retry refresh');
+      expect(fixture.nativeElement.textContent)
+        .toContain('Some grants require a saved-value refresh before they can be saved again.');
+      expect(Array.from<HTMLButtonElement>(fixture.nativeElement.querySelectorAll('button'))
+        .some(button => button.textContent.includes('Retry refresh'))).toBeFalse();
     });
 
     it('releases the block with an explicit refresh-required error when the queue fails unexpectedly', () => {

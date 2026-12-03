@@ -1466,7 +1466,7 @@ describe('GrantDetailComponent', () => {
     });
 
     for (const result of ['error', 'empty', 'missing row', 'ineligible', 'unresolved lookup']) {
-      it(`blocks Save, preserves edits, and offers a defaults retry on ${result}`, () => {
+      it(`blocks Save, preserves edits, and supports reloading defaults on ${result}`, () => {
         if (result === 'empty') fundingSubmissionsServiceSpy.getDocPayDefaults.and.returnValue(EMPTY);
         choosePay();
         if (result === 'error') defaultsResponse.error(new Error('Lookup unavailable'));
@@ -1500,8 +1500,10 @@ describe('GrantDetailComponent', () => {
 
       function defaultsAlert(): HTMLElement {
         fixture.detectChanges();
+        const message = component.docPayDefaultsError === component.docPayDefaultsLookupError
+          ? component.unexpectedErrorMessage : component.docPayDefaultsError;
         return Array.from<HTMLElement>(fixture.nativeElement.querySelectorAll('[role="alert"]'))
-          .find(alert => alert.textContent.includes('Retry defaults'));
+          .find(alert => alert.textContent.replace(/\s+/g, ' ').includes(message));
       }
 
       beforeEach(() => {
@@ -1535,7 +1537,7 @@ describe('GrantDetailComponent', () => {
 
           component.onSave();
           expect(fundingSubmissionsServiceSpy.bulkUpdateListGrants).not.toHaveBeenCalled();
-          expect(alert.querySelector('button').textContent).toContain('Retry defaults');
+          expect(alert.querySelector('button')).toBeNull();
           fundingSubmissionsServiceSpy.getDocPayDefaults.and.returnValue(of([resolvedDefaults]));
           component.loadDocPayDefaults();
           expect(component.docPayDefaultsError).toBeNull();
