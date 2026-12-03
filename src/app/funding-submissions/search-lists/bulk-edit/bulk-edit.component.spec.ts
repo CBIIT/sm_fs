@@ -2691,19 +2691,14 @@ describe('BulkEditComponent', () => {
       expect(component.canSave).toBeTrue();
     });
 
-    it('DOC-only: shared OEFIA Notes is rendered as an empty read-only textarea', () => {
+    it('DOC-only: shared OEFIA Notes is not rendered', () => {
       setRoles(true, false);
       spyOnProperty(history, 'state', 'get').and.returnValue({ listId: 1, selectionDate: '', grants: [grant()] });
 
       fixture.detectChanges();
 
-      const bulkOefiaTextarea = fixture.nativeElement.querySelector('textarea[name="bulkOefiaNotes"]');
-      const readOnlyOefiaTextarea = fixture.nativeElement.querySelector('textarea[aria-label="OEFIA Notes"]');
-      expect(bulkOefiaTextarea).toBeNull();
-      expect(readOnlyOefiaTextarea).not.toBeNull();
-      expect(readOnlyOefiaTextarea.readOnly).toBeTrue();
-      expect(readOnlyOefiaTextarea.value).toBe('');
-      expect(fixture.nativeElement.textContent).not.toContain('View only');
+      expect(fixture.nativeElement.querySelector('textarea[name="bulkOefiaNotes"]')).toBeNull();
+      expect(fixture.nativeElement.querySelector('textarea[aria-label="OEFIA Notes"]')).toBeNull();
     });
 
     it('OEFIA-capable: shared OEFIA Notes is rendered as an editable textarea', () => {

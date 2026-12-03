@@ -1,4 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { AppTestingModule } from '../../testing/app-testing.module';
+import { PlanModel } from '../../model/plan/plan-model';
 
 import {
   ApplicationsProposedForFundingReadonlyComponent
@@ -10,6 +12,7 @@ describe('ApplicationsProposedForFundingReadonlyComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
+      imports: [ AppTestingModule ],
       declarations: [ ApplicationsProposedForFundingReadonlyComponent ]
     })
     .compileComponents();
@@ -18,6 +21,7 @@ describe('ApplicationsProposedForFundingReadonlyComponent', () => {
   beforeEach(() => {
     fixture = TestBed.createComponent(ApplicationsProposedForFundingReadonlyComponent);
     component = fixture.componentInstance;
+    TestBed.inject(PlanModel).fundingPlanDto = { fpFinancialInformation: { fundingPlanFundsSources: [] } };
     fixture.detectChanges();
   });
 

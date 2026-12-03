@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { NextScheduledApproversRequestComponent } from './next-scheduled-approvers-request.component';
+import { AppTestingModule } from '../testing/app-testing.module';
 
 describe('ManageScheduledApproversRequestComponent', () => {
   let component: NextScheduledApproversRequestComponent;
@@ -8,6 +9,7 @@ describe('ManageScheduledApproversRequestComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
+      imports: [ AppTestingModule ],
       declarations: [ NextScheduledApproversRequestComponent ]
     })
     .compileComponents();

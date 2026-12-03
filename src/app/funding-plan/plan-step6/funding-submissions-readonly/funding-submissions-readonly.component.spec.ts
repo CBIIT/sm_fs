@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { ComponentFixture, fakeAsync, TestBed, tick } from '@angular/core/testing';
+import { ComponentFixture, discardPeriodicTasks, fakeAsync, TestBed, tick } from '@angular/core/testing';
 import { DataTablesModule } from 'angular-datatables';
 import { NgbCollapseModule, NgbTooltipModule } from '@ng-bootstrap/ng-bootstrap';
 import { NGXLogger } from 'ngx-logger';
@@ -49,6 +49,7 @@ describe('FundingSubmissionsReadonlyComponent', () => {
   afterEach(() => fixture.destroy());
 
   function render(): void {
+    fixture.detectChanges();
     fixture.detectChanges();
     tick();
     fixture.detectChanges();
@@ -118,5 +119,6 @@ describe('FundingSubmissionsReadonlyComponent', () => {
     render();
     expect(button.getAttribute('aria-expanded')).toBe('true');
     expect(component.collapsed).toBeFalse();
+    discardPeriodicTasks();
   }));
 });

@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { AlertBillboardComponent } from './alert-billboard.component';
+import { AppTestingModule } from '../testing/app-testing.module';
 
 describe('AlertBillboardComponent', () => {
   let component: AlertBillboardComponent;
@@ -8,6 +9,7 @@ describe('AlertBillboardComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
+      imports: [ AppTestingModule ],
       declarations: [ AlertBillboardComponent ]
     })
     .compileComponents();
