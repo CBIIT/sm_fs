@@ -175,10 +175,13 @@ describe('FS-2516 same-page DOC Priority resequencing', () => {
         .and.callFake(role => role === roleNames.OEFIA_CERTIFIER);
       const rows = Array.from({ length: 7 }, (_, index) => grant(100 + index, index + 1, {
         docNonId: 111, docDecision: index === 0 ? 'Pay' : 'Do Not Pay',
+        docRecommendedAmount: index === 0 ? 90000 : null,
+        docRecommendedReductionPct: index === 0 ? 10 : null,
         reviewStatusCode: index === 0 ? 'DIRECTORREVIEW' : 'OEFIAREVIEW',
         reviewStatus: index === 0 ? 'Under NCI Director Review' : 'Under OEFIA Review'
       }));
       seedRows(rows);
+      page.docRecommendedTotal = 111222;
       serverDocs = [{ nonId: 111, currentStatusCode: 'DIRECTORREVIEW' }];
       (page as any).updateDocStatusCard(listDetail());
       const peer = openEditor(rows[2]);
@@ -212,6 +215,7 @@ describe('FS-2516 same-page DOC Priority resequencing', () => {
       expect(page.docStatusColumns[0][0].countDisplay).toBe('1/7');
       editor.onSave();
       expect(page.docStatusColumns[0][0].countDisplay).toBe('1/7');
+      expect(page.docRecommendedTotal).toBe(111222);
       if (outcome === 'saved') {
         editor.formModel.docNotes = 'Newer unsaved notes';
         editor.onNotesModelChange('docNotes');
@@ -221,13 +225,14 @@ describe('FS-2516 same-page DOC Priority resequencing', () => {
         editor.recoverUnknownFunding();
       }
       serverGrants[1] = {
-        ...serverGrants[1], docDecision: 'Pay',
+        ...serverGrants[1], docDecision: 'Pay', docRecommendedAmount: 73000, docRecommendedReductionPct: 27,
         reviewStatusCode: 'DIRECTORREVIEW', reviewStatus: 'Under NCI Director Review'
       };
-      response.next(listDetail());
+      response.next({ ...listDetail(), totalDocRecAmt: 345678 });
       flushMicrotasks();
 
       expect(page.docStatusColumns[0][0].countDisplay).toBe('2/7');
+      expect(page.docRecommendedTotal).toBe(345678);
       expect(editor.data.reviewStatusCode).toBe('DIRECTORREVIEW');
       expect(peer.formModel.docNotes).toBe('Unsaved peer notes');
       expect(peer.formModel.docDecision).toBe('Pay');
@@ -408,6 +413,7 @@ describe('FS-2516 same-page DOC Priority resequencing', () => {
   it('blocks peers through a failed acknowledged readback and retries only GET', fakeAsync(() => {
     const rows = [grant(100, 1), grant(200, 2), grant(300, 3)];
     seedRows(rows);
+    page.docRecommendedTotal = 123456;
     const peer = openEditor(rows[1]);
     const mover = openEditor(rows[2]);
     const write = new Subject<number>();
@@ -421,15 +427,17 @@ describe('FS-2516 same-page DOC Priority resequencing', () => {
     expect(peer.prioritySaveBlocked).toBeTrue();
     write.next(1);
     expect(mover.fundingRefreshError).toContain('Grant changes were saved');
+    expect(page.docRecommendedTotal).toBe(123456);
     expect(peer.prioritySaveBlocked).toBeTrue();
     peer.onSave();
     expect(funding.bulkUpdateListGrants).toHaveBeenCalledTimes(1);
     expect(currentOrder).toEqual([[2, 'desc']]);
 
     serverGrants = movedRows();
-    funding.getListDetail.and.returnValue(of(listDetail()));
+    funding.getListDetail.and.returnValue(of({ ...listDetail(), totalDocRecAmt: 246810 }));
     mover.refreshSavedFunding();
     flushMicrotasks();
+    expect(page.docRecommendedTotal).toBe(246810);
     expect(funding.bulkUpdateListGrants).toHaveBeenCalledTimes(1);
     expect(funding.getListDetail).toHaveBeenCalledTimes(2);
     expect(peer.formModel.docPriority).toBe('3');
@@ -440,14 +448,16 @@ describe('FS-2516 same-page DOC Priority resequencing', () => {
   it('does not unblock peers when an authoritative readback omits an open grant', () => {
     const rows = [grant(100, 1), grant(200, 2), grant(300, 3)];
     seedRows(rows);
+    page.docRecommendedTotal = 145678;
     const peer = openEditor(rows[1]);
     const mover = openEditor(rows[2]);
-    funding.getListDetail.and.returnValue(of({ grants: [grant(300, 1)] }));
+    funding.getListDetail.and.returnValue(of({ grants: [grant(300, 1)], totalDocRecAmt: 987654 }));
     mover.onUserSelectChange('docPriority', '1');
 
     mover.onSave();
 
     expect(mover.fundingRefreshError).toContain('could not be refreshed');
+    expect(page.docRecommendedTotal).toBe(145678);
     expect(peer.prioritySaveBlocked).toBeTrue();
     expect(peer.formModel.docPriority).toBe('2');
     serverGrants = movedRows();
@@ -646,37 +656,71 @@ describe('FS-2516 same-page DOC Priority resequencing', () => {
     expect(currentOrder).toEqual([[2, 'desc']]);
   }));
 
-  it('re-sorts after the required Do Not Pay priority clear', fakeAsync(() => {
+  it('re-sorts and refreshes the Overview after an OEFIA Pay-to-Do Not Pay save', fakeAsync(() => {
+    (TestBed.inject(AppUserSessionService).hasRole as jasmine.Spy)
+      .and.callFake(role => role === roleNames.OEFIA_CERTIFIER);
     const rows = [grant(100, 1), grant(200, 2)];
     seedRows(rows);
+    page.docRecommendedTotal = 156789;
     const detail = openEditor(rows[1]);
-    serverGrants[1] = grant(200, null, { docDecision: 'Do Not Pay', docNotes: 'Stored note' });
+    const response = new Subject<FundingSubmissionListDetailDto>();
+    funding.getListDetail.and.returnValue(response);
+    serverGrants[1] = grant(200, null, {
+      docDecision: 'Do Not Pay', docNotes: 'Stored note', docRecommendedAmount: null,
+      docRecommendedReductionPct: null
+    });
     detail.onUserSelectChange('docDecision', 'Do Not Pay');
 
     detail.onSave();
+    expect(page.docRecommendedTotal).toBe(156789);
+    response.next({ ...listDetail(), totalDocRecAmt: 42123 });
     flushMicrotasks();
 
     expect(funding.bulkUpdateListGrants.calls.mostRecent().args[0].fields.docPriority).toBeNull();
+    expect(funding.bulkUpdateListGrants.calls.mostRecent().args[0].fields.docRecAmt).toBeNull();
+    expect(page.docRecommendedTotal).toBe(42123);
     expect(order).toHaveBeenCalledTimes(1);
     expect(currentOrder).toEqual([[1, 'asc'], [3, 'asc']]);
+
+    const testWindow = window as any;
+    const originalJquery = testWindow.$;
+    testWindow.$ = { fn: { DataTable: { ext: { pager: {} } } } };
+    try {
+      pageFixture.detectChanges();
+      expect(pageFixture.nativeElement.textContent.replace(/\s+/g, ' '))
+        .toContain('DOC Recommended Total: $42,123');
+    } finally {
+      testWindow.$ = originalJquery;
+    }
+    tick();
   }));
 
-  it('re-sorts for a blank-to-ranked AUTO transition', fakeAsync(() => {
-    const rows = [grant(100, 1), grant(200, null, { docDecision: 'Do Not Pay' })];
+  it('re-sorts and refreshes the DOC-scoped Overview after a Do Not Pay-to-Pay save', fakeAsync(() => {
+    const rows = [grant(100, 1), grant(200, null, {
+      docDecision: 'Do Not Pay', docRecommendedAmount: null, docRecommendedReductionPct: null
+    })];
     seedRows(rows);
+    page.docRecommendedTotal = 38221;
     const defaults: FundingSubmissionDocPayDefaultsDto = {
       applId: 200, transitionEligible: true, budgetCategories: 'R01', docNciSelection: 'DOC',
       annualOrMyf: 'MYF', docPriority: '2', docRecAmt: 90000, docRecReductionPct: 10
     };
     funding.getDocPayDefaults.and.returnValue(of([defaults]));
     const detail = openEditor(rows[1]);
-    serverGrants[1] = grant(200, 2, { budgetCategoryCode: 'R01', docNciSelection: 'DOC', annualOrMyf: 'MYF' });
+    serverGrants[1] = grant(200, 2, {
+      budgetCategoryCode: 'R01', docNciSelection: 'DOC', annualOrMyf: 'MYF',
+      docRecommendedAmount: 73000, docRecommendedReductionPct: 27
+    });
+    funding.getListDetail.and.returnValue(of({ ...listDetail(), totalDocRecAmt: 247321 }));
 
     detail.onUserSelectChange('docDecision', 'Pay');
+    expect(page.docRecommendedTotal).toBe(38221);
     detail.onSave();
     flushMicrotasks();
 
     expect(funding.bulkUpdateListGrants.calls.mostRecent().args[0].transitionIntents[0].priorityMode).toBe('AUTO');
+    expect(detail.data.docRecommendedAmount).toBe(73000);
+    expect(page.docRecommendedTotal).toBe(247321);
     expect(order).toHaveBeenCalledTimes(1);
     expect(currentOrder).toEqual([[1, 'asc'], [3, 'asc']]);
   }));
@@ -752,11 +796,14 @@ describe('FS-2516 same-page DOC Priority resequencing', () => {
   it('uses the generic refresh banner when a conflict has no safe reason', () => {
     const rows = [grant(100, 1), grant(200, 2)];
     seedRows(rows);
+    page.docRecommendedTotal = 55555;
     const detail = openEditor(rows[0]);
     funding.bulkUpdateListGrants.and.returnValue(throwError(() => ({ status: 409 })));
+    funding.getListDetail.and.returnValue(of({ ...listDetail(), totalDocRecAmt: null }));
     detail.onUserSelectChange('docPriority', '2');
     detail.onSave();
     expect(detail.fundingSaveError).toBe('Server values were refreshed. Review your unsaved changes before saving.');
+    expect(page.docRecommendedTotal).toBe(0);
   });
 
   it('retains a supplied rejection message even without a reason code', () => {

@@ -1531,14 +1531,16 @@ describe('SearchListsComponent — unsaved-changes warning trigger coverage (FS-
 
     it('does not apply a late priority readback to a different list', () => {
       component.listId = 42;
+      component.docRecommendedTotal = 13579;
       const grant = { applId: 100, docPriority: 1 };
       (component as any).cachedGrants = [grant];
       component.listId = 43;
 
       expect(() => (component as any).priorityCoordinator.applyReadback(
-        42, 100, { grants: [{ applId: 100, docPriority: 2 }] }, false
+        42, 100, { grants: [{ applId: 100, docPriority: 2 }], totalDocRecAmt: 86420 }, false
       )).toThrowError('The list changed before DOC priorities could be refreshed.');
       expect(grant.docPriority).toBe(1);
+      expect(component.docRecommendedTotal).toBe(13579);
     });
 
     it('cancels an older metadata request and the current request on destroy', () => {
