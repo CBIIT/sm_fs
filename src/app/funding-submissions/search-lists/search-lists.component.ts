@@ -1369,6 +1369,7 @@ export class SearchListsComponent implements OnInit, AfterViewInit, OnDestroy {
       this.cancelListMeta();
       // Reconcile before a later justification operation can fail without emitting `saved`.
       this.updateDocStatusCard(detail);
+      this.docRecommendedTotal = detail.totalDocRecAmt ?? 0;
     }
     if (order) this.pendingPriorityOrder = order;
     this.renderPriorityChanges(listId, detail.grants, false);
