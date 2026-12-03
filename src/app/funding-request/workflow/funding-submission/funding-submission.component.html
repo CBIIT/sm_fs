@@ -1,0 +1,40 @@
+<div class="row">
+  <div class="col-12 d-flex mb-2">
+    <h2 id="request-funding-submission-heading">Funding Submissions</h2>
+    <button type="button" class="collapse-toggle btn btn-link ms-auto"
+            [attr.aria-expanded]="!collapsed" aria-controls="request-funding-submission-collapse"
+            [attr.aria-label]="collapsed ? 'Show funding submissions' : 'Hide funding submissions'"
+            (click)="collapsed = !collapsed"></button>
+  </div>
+  <div class="col-12" id="request-funding-submission-collapse" [ngbCollapse]="collapsed">
+    <div class="table-responsive">
+      <table class="table table-bordered funding-submission-table" aria-labelledby="request-funding-submission-heading">
+        <thead>
+          <tr>
+            <th scope="col">DOC Decision</th>
+            <th scope="col">NCI Director Decision</th>
+            <th scope="col">DOC % Red</th>
+            <th scope="col">DOC Rec $</th>
+            <th scope="col">DOC Priority</th>
+            <th scope="col">DOC / NCI Selection</th>
+            <th scope="col">Annual/MYF</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>{{ submission.docDecision || 'None' }}</td>
+            <td>{{ nciDecision || '' }}</td>
+            <td>{{ submission.docRecommendedReductionPct != null ? submission.docRecommendedReductionPct + '% Cut' : 'None' }}</td>
+            <td>{{ submission.docRecommendedAmount != null ? (submission.docRecommendedAmount | currency:'USD':'symbol':'1.0-0') : 'None' }}</td>
+            <td>{{ submission.docPriority ?? 'None' }}</td>
+            <td>{{ submission.docNciSelectionName || submission.docNciSelection || 'None' }}</td>
+            <td>{{ submission.annualOrMyf || submission.annualOrMyfName || 'None' }}</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <div class="col-12">
+    <hr>
+  </div>
+</div>
