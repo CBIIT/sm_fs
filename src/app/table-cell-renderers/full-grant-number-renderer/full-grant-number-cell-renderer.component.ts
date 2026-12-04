@@ -111,7 +111,7 @@ export class FullGrantNumberCellRendererComponent implements OnInit, OnDestroy {
     const orgName = (this.data?.orgName ?? this.data?.institution)?.trim();
     const city = this.data?.institutionCity?.trim();
     const state = this.data?.institutionState?.trim();
-    const recusedSuffix = this.data?.recusedFlag === true ? ' (Recused)' : '';
+    const recusedSuffix = (this.data?.recusedFlag === true || this.data?.recused == 'Y') ? ' (Recused)' : '';
 
     if (!orgName && !city && !state) {
       return `View Grantee Institution.${recusedSuffix}`;
