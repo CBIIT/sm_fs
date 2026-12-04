@@ -111,7 +111,7 @@ export class WorkflowComponent implements OnInit, OnDestroy {
               private workflowService: FsWorkflowControllerService,
               private requestService: FsRequestControllerService,
               private userSessionService: AppUserSessionService,
-              private requestModel: RequestModel,
+              public requestModel: RequestModel,
               private workflowModel: WorkflowModel,
               private router: Router,
               private navigationModel: NavigationModel,
