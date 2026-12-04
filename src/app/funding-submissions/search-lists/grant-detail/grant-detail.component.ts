@@ -1131,6 +1131,7 @@ export class GrantDetailComponent implements OnInit, OnChanges, OnDestroy {
 
   onNciDecisionChange(): void {
     this.provenance.recordUserEdit('nciDecision');
+    this.touchedRequiredFields.add('nciDecision');
     this.updateValidationErrorsLive();
     this.cdr.detectChanges();
   }
@@ -1138,6 +1139,10 @@ export class GrantDetailComponent implements OnInit, OnChanges, OnDestroy {
   private validateChangedValues(includeUntouchedRequired = true): Record<string, string> {
     const errors: Record<string, string> = {};
 
+    if (this.nciDirector && !this.selectedNciDecision()
+      && (includeUntouchedRequired || this.touchedRequiredFields.has('nciDecision'))) {
+      errors.nciDecision = 'NCI Decision is required.';
+    }
     if (this.nciDirector && this.isDirectorNotesRequired && !(this.formModel.directorNotes ?? '').trim()) {
       errors.directorNotes = 'NCI Director Note is required.';
     }

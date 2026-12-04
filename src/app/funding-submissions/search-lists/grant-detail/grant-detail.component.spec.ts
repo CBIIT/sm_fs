@@ -897,10 +897,10 @@ describe('GrantDetailComponent', () => {
 
           expect(component.isDirectorNotesRequired).toBe(required);
           expect(!!component.saveValidationErrors.directorNotes).toBe(required && !notes.trim());
-          expect(component.hasSaveValidationErrors).toBe(required && !notes.trim());
+          expect(component.hasSaveValidationErrors).toBe(!decision || (required && !notes.trim()));
           const saveButton = Array.from(fixture.nativeElement.querySelectorAll('button'))
             .find((button: HTMLButtonElement) => button.textContent.trim() === 'Save') as HTMLButtonElement;
-          expect(saveButton.disabled).toBe(required && !notes.trim());
+          expect(saveButton.disabled).toBe(!decision || (required && !notes.trim()));
           const label = Array.from(fixture.nativeElement.querySelectorAll('td'))
             .find((element: HTMLElement) => element.textContent.includes('Director Notes')) as HTMLElement;
           expect(label.textContent).toContain(required ? '(Required)' : '(Optional)');
@@ -920,22 +920,54 @@ describe('GrantDetailComponent', () => {
       }
     }
 
-    it('reports the API limitation before any write when saving notes without a decision', () => {
+    it('requires a decision before any write when saving notes without a decision', () => {
       component.data.nciDecision = null;
       component.formModel.nciDecision = null;
       component.formModel.directorNotes = 'Optional note';
       component.formModel.docNotes = 'Updated DOC note';
       component.onNotesModelChange('directorNotes');
 
-      expect(component.hasSaveValidationErrors).toBeFalse();
+      expect(component.hasSaveValidationErrors).toBeTrue();
       component.onSave();
 
-      expect(component.fundingSaveError).toContain('not supported by the current API');
+      expect(component.saveValidationErrors.nciDecision).toBe('NCI Decision is required.');
       expect(component.isEditMode).toBeTrue();
       expect(component.isSaveInProgress()).toBeFalse();
       expect(fundingSubmissionsServiceSpy.saveNciDecisions).not.toHaveBeenCalled();
       expect(fundingSubmissionsServiceSpy.bulkUpdateListGrants).not.toHaveBeenCalled();
     });
+
+    it('disables Save for an empty decision before the field is touched', () => {
+      component.formModel.nciDecision = null;
+      fixture.detectChanges();
+
+      const saveButton = Array.from(fixture.nativeElement.querySelectorAll('button'))
+        .find((button: HTMLButtonElement) => button.textContent.trim() === 'Save') as HTMLButtonElement;
+      expect(component.hasSaveValidationErrors).toBeTrue();
+      expect(saveButton.disabled).toBeTrue();
+    });
+
+    for (const clearedValue of [null, undefined, '']) {
+      it(`shows the required error when the decision is cleared to ${JSON.stringify(clearedValue)}`, () => {
+        component.formModel.nciDecision = clearedValue;
+        component.onNciDecisionChange();
+
+        const saveButton = Array.from(fixture.nativeElement.querySelectorAll('button'))
+          .find((button: HTMLButtonElement) => button.textContent.trim() === 'Save') as HTMLButtonElement;
+        expect(component.saveValidationErrors.nciDecision).toBe('NCI Decision is required.');
+        expect(fixture.nativeElement.textContent).toContain('NCI Decision is required.');
+        expect(saveButton.disabled).toBeTrue();
+        component.onSave();
+        expect(fundingSubmissionsServiceSpy.saveNciDecisions).not.toHaveBeenCalled();
+
+        component.formModel.nciDecision = 'Approve';
+        component.onNciDecisionChange();
+
+        expect(component.saveValidationErrors.nciDecision).toBeUndefined();
+        expect(fixture.nativeElement.textContent).not.toContain('NCI Decision is required.');
+        expect(saveButton.disabled).toBeFalse();
+      });
+    }
   });
 
   describe('FS-2679 DOC Pay defaults and saved readback', () => {
