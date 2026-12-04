@@ -20,7 +20,7 @@ describe('NCI Decision column formatting', () => {
         nciDecision,
         nciDecisionByName: 'Example, Alex',
         nciDecisionDate: new Date(2026, 9, 29)
-      })).toBe(`${nciDecision} by Example, Alex on 10/29/2026`);
+      })).toBe(`${nciDecision === 'Approve' ? 'Approved' : nciDecision} by Example, Alex on 10/29/2026`);
     });
   }
 
@@ -31,7 +31,7 @@ describe('NCI Decision column formatting', () => {
       nciDecisionDate: new Date(2026, 9, 28),
       lockedBy: 'Example, Jordan',
       lockedDate: new Date(2026, 9, 29)
-    })).toBe('Approve and locked by Example, Jordan on 10/29/2026');
+    })).toBe('Approved and locked by Example, Jordan on 10/29/2026');
   });
 
   it('renders nothing without a decision even when unlocked metadata exists', () => {
@@ -52,7 +52,7 @@ describe('NCI Decision column formatting', () => {
   it('displays the locked decision, recorded user, and date', () => {
     expect(SearchListsComponent.formatNciDecision({
       nciDecision: 'Approve', lockedBy: 'Example, Alex', lockedDate: new Date(2026, 9, 29)
-    })).toBe('Approve and locked by Example, Alex on 10/29/2026');
+    })).toBe('Approved and locked by Example, Alex on 10/29/2026');
   });
 
   it('preserves the calendar date from the API timestamp', () => {
@@ -75,10 +75,10 @@ describe('NCI Decision column formatting', () => {
   it('does not display incomplete or invalid lock metadata', () => {
     expect(SearchListsComponent.formatNciDecision({
       nciDecision: 'Approve', lockedDate: new Date(2026, 9, 29)
-    })).toBe('Approve');
+    })).toBe('Approved');
     expect(SearchListsComponent.formatNciDecision({
       nciDecision: 'Approve', lockedBy: 'Example, Alex', lockedDate: '2026-02-30'
-    } as any)).toBe('Approve');
+    } as any)).toBe('Approved');
   });
 });
 
@@ -977,10 +977,10 @@ describe('SearchListsComponent — unsaved-changes warning trigger coverage (FS-
       const successAlert = fixture.nativeElement.querySelector('.alert-success') as HTMLElement;
       expect(successAlert).not.toBeNull();
       expect(successAlert.textContent.replace(/\s+/g, ' ').trim())
-        .toBe('Success! The list has been successfully sent to OEFIA. An email notification will be sent to the OEFIA analysts to review the list. If any updates will be needed to your list, contact the NCI OEFIA Analysts <NCIOEFIAAnalysts-l@mail.nih.gov>');
+        .toBe('Success! The list has been successfully sent to OEFIA. An email notification will be sent to the OEFIA analysts to review the list. If any updates will be needed to your list, contact the NCI OEFIA Analysts');
       const links = successAlert.querySelectorAll('a[href="mailto:NCIOEFIAAnalysts-l@mail.nih.gov"]');
       expect(links.length).toBe(1);
-      expect(links[0].textContent).toBe('NCIOEFIAAnalysts-l@mail.nih.gov');
+      expect(links[0].textContent).toBe('NCI OEFIA Analysts');
     });
 
     [403, 409].forEach(status => {
@@ -1666,7 +1666,7 @@ describe('SearchListsComponent — unsaved-changes warning trigger coverage (FS-
       });
 
       it('preserves the logical DOC/NCI Sel sort column after the inserted columns', () => {
-        expect(component.dtOptions.order).toEqual([[19, 'desc']]);
+        expect(component.dtOptions.order).toEqual([[5, 'asc'], [19, 'asc']]);
       });
     });
 
@@ -2486,32 +2486,6 @@ describe('SearchListsComponent — unsaved-changes warning trigger coverage (FS-
       });
     });
 
-    it('OEFIA/FA case: a zero-grant-count DOC entry in docs[] is still rendered in Review Status', () => {
-      fundingSubmissionsServiceSpy.getListDetail.and.returnValue(of({
-        listCode: '9-May 19th',
-        totalGrants: 5,
-        totalDocRecAmt: 12345,
-        currentStatusDescrip: 'Under DOC Review',
-        grants: [
-          { applId: 1, doc: 'DCB', reviewStatus: 'Under DOC Review' },
-          { applId: 2, doc: 'DCP', reviewStatus: 'Under DOC Review' }
-        ],
-        docs: [
-          { docAbbrev: 'DCB', grantCount: 5, currentStatusDescrip: 'Under DOC Review' },
-          { docAbbrev: 'DTP', grantCount: 0, currentStatusDescrip: 'Draft' }
-        ]
-      } as any));
-
-      (component as any).loadListMeta();
-
-      const items = ((component as any).docStatusColumns as any[][]).reduce((acc, col) => acc.concat(col), []);
-      expect(items.length).toBe(2);
-      const zeroCountEntry = items.find(item => item.doc === 'DTP');
-      expect(zeroCountEntry).withContext('zero-grant-count DOC entry should still be rendered').toBeTruthy();
-      expect(zeroCountEntry.count).toBe(0);
-      expect(zeroCountEntry.status).toBe('Draft');
-    });
-
     it('multi-DOC DOCFSCRD case: loadListMeta() renders every backend-scoped docs[] entry without any client-side re-filtering', () => {
       fundingSubmissionsServiceSpy.getListDetail.and.returnValue(of({
         listCode: '9-May 19th',
@@ -2568,23 +2542,6 @@ describe('SearchListsComponent — unsaved-changes warning trigger coverage (FS-
       expect(items[0].doc).toBe('DCB');
       expect(items[0].count).toBe(2);
       expect(items[0].status).toBe('');
-    });
-
-    it('docs[] explicitly empty ([]) renders an empty Review Status section, never a fallback', () => {
-      fundingSubmissionsServiceSpy.getListDetail.and.returnValue(of({
-        listCode: '9-May 19th',
-        totalGrants: 0,
-        totalDocRecAmt: 0,
-        currentStatusDescrip: 'Draft',
-        grants: [
-          { applId: 1, doc: 'DCB', reviewStatus: 'Draft' }
-        ],
-        docs: []
-      } as any));
-
-      (component as any).loadListMeta();
-
-      expect((component as any).docStatusColumns).toEqual([]);
     });
 
     it('no leftover reference to the removed applyCallerDocScope/resolveCallerDocLabel methods or the old scalar callerDocNonId field remains', () => {

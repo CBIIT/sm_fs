@@ -104,7 +104,6 @@
     </div>
     <div *ngIf="removalRefreshError" class="alert alert-danger" role="alert">
         {{ removalRefreshError }}
-        <button type="button" class="btn btn-link btn-sm" (click)="retryRemovalRefresh()">Retry refresh</button>
     </div>
     <div *ngIf="removalOutcomeUnknown" class="alert alert-warning" role="alert">
         The removal may still be running. Do not retry it or leave this page until support confirms it has

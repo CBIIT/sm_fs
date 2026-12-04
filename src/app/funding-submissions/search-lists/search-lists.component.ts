@@ -478,7 +478,7 @@ export class SearchListsComponent implements OnInit, AfterViewInit, OnDestroy {
         this.logger.error('Failed to load list detail', err);
         if (forRemoval) {
           this.removalRefreshError = err instanceof HttpErrorResponse
-            ? `${unexpectedErrorMessage(this.propertiesService.getProperty('TECH_SUPPORT_EMAIL'))} Retry refresh before saving another grant.`
+            ? `${unexpectedErrorMessage(this.propertiesService.getProperty('TECH_SUPPORT_EMAIL'))}`
             : 'The removal could not be reconciled with the list. Retry refresh before saving another grant.';
           this.cdr.markForCheck();
         }

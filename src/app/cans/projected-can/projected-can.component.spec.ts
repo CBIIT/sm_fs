@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { ProjectedCanComponent } from './projected-can.component';
+import { AppTestingModule } from '../../testing/app-testing.module';
 
 describe('ProjectedCanComponent', () => {
   let component: ProjectedCanComponent;
@@ -8,6 +9,7 @@ describe('ProjectedCanComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
+      imports: [ AppTestingModule ],
       declarations: [ ProjectedCanComponent ]
     })
     .compileComponents();

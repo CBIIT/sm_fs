@@ -667,7 +667,7 @@ describe('FundingListsComponent', () => {
     const grant = buildGrant({ lockedBy: 'Example, Jordan', lockedDate: new Date(2026, 9, 30) });
 
     expect(column.render(grant.nciDecision, 'export', grant))
-      .toBe('Approve and locked by Example, Jordan on 10/30/2026');
+      .toBe('Approved and locked by Example, Jordan on 10/30/2026');
     expect(column.render(null, 'filter', buildGrant({ nciDecision: null }))).toBe('');
   });
 
@@ -1085,7 +1085,7 @@ describe('FundingListsComponent', () => {
       expect(component.hasLockedGrantSelected).toBeTrue();
       component.goToDirectorBulkEdit();
       expect(navigateSpy).not.toHaveBeenCalled();
-      expect(component.bulkEditErrorMessage).toBe(`The following grant application(s) ${component.grants[1].grantNumber} are not eligible for bulk edit. Please remove these grants from your selection and click the "Bulk Edit" button again.`);
+      expect(component.bulkEditErrorMessage).toBe(`The following grant application(s) ${component.grants[1].grantNumber} are not eligible for bulk edit. Please remove these grants from your selection and click the "Bulk Decision" button again.`);
 
       component.selectedRows.delete(22);
       expect(component.hasLockedGrantSelected).toBeFalse();
@@ -1238,7 +1238,7 @@ describe('FundingListsComponent FS-2343 decision lock (rendered template)', () =
     component.grants = [buildGrant({ nciDecision: 'Hold' }), buildGrant({ applId: 2, nciDecision: '' })];
     fixture.detectChanges();
 
-    expect(lockButton().textContent).toContain('Lock Approvals and Rejections');
+    expect(lockButton().textContent).toContain('Confirm Approvals and Rejections');
     expect(lockButton().disabled).toBeTrue();
     expect(lockTooltip().ngbTooltip).toBe(NO_LOCKABLE_DECISIONS_TOOLTIP);
     expect(lockTooltip().disableTooltip).toBeFalse();
@@ -1346,7 +1346,7 @@ describe('FundingListsComponent FS-2408 grant-number filter (rendered template)'
     fixture.detectChanges();
   };
 
-  fdescribe('empty tab state', () => {
+  describe('empty tab state', () => {
     beforeEach(() => {
       spyOn(TestBed.inject(AppUserSessionService), 'hasRole')
         .and.callFake(role => role === roleNames.NCI_DIRECTOR);
@@ -1363,7 +1363,7 @@ describe('FundingListsComponent FS-2408 grant-number filter (rendered template)'
 
         expect(root.querySelector('p[role="status"]')?.textContent.trim())
           .toBe('There are currently no grants in this tab');
-        expect(root.querySelector('p[role="status"]').classList.contains('fst-italic')).toBeTrue();
+        expect(root.querySelector('p[role="status"]').classList.contains('font-italic')).toBeTrue();
         expect(content.hidden).toBeTrue();
         expect(content.contains(root.querySelector('.doc-filters'))).toBeTrue();
         expect(content.contains(root.querySelector('.grant-number-filter'))).toBeTrue();
@@ -1697,6 +1697,8 @@ describe('FundingListsComponent FS-2408 grant-number filter (rendered template)'
   });
 
   it('right-aligns the counter below the field with and without validation feedback', () => {
+    component.grants = [buildGrant()];
+    fixture.detectChanges();
     useBootstrapFieldBoxSizing();
     const metaRow = fixture.nativeElement.querySelector('.grant-number-filter .grant-number-text-meta') as HTMLElement;
     expect(counter().parentElement).toBe(metaRow);
@@ -1723,6 +1725,8 @@ describe('FundingListsComponent FS-2408 grant-number filter (rendered template)'
   });
 
   it('keeps validation feedback and the counter readable when the row wraps at a narrow width', () => {
+    component.grants = [buildGrant()];
+    fixture.detectChanges();
     const filter = fixture.nativeElement.querySelector('.grant-number-filter') as HTMLElement;
     useBootstrapFieldBoxSizing();
     filter.style.width = '180px';

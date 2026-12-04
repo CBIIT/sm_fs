@@ -1359,7 +1359,7 @@ export class BulkEditComponent implements OnInit, AfterViewInit, OnDestroy {
           const prefix = readbacks.length && readbacks.every(readback => readback.outcome === 'saved')
             ? 'Bulk changes were saved, but some values could not be refreshed.'
             : 'Some grant values could not be refreshed.';
-          this.saveErrorMessage = `${prefix} ${errors.join(' ')} Retry refresh.`;
+          this.saveErrorMessage = `${prefix}`;
         }
         if (!inQueue) this.dtElement?.dtInstance?.then(dt => dt.ajax.reload(null, false));
         return !errors.length;

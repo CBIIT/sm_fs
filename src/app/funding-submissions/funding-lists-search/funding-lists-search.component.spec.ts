@@ -6,8 +6,17 @@ import { HttpClient } from '@angular/common/http';
 
 import { FundingListsSearchComponent } from './funding-lists-search.component';
 import { roleNames } from '../../service/role-names';
+import { AppUserSessionService } from '../../service/app-user-session.service';
 
 declare var $: any;
+
+// Real AppUserSessionService getters derive from hasRole, so expose them on the spy.
+function createUserSessionSpy(): any {
+  const userSession = jasmine.createSpyObj('AppUserSessionService', ['hasRole']);
+  Object.defineProperty(userSession, 'isFundingSubmissionsOgaLeadershipView',
+    Object.getOwnPropertyDescriptor(AppUserSessionService.prototype, 'isFundingSubmissionsOgaLeadershipView'));
+  return userSession;
+}
 
 function initializeWithDataTables(component: FundingListsSearchComponent): void {
   const original = Object.getOwnPropertyDescriptor($.fn, 'DataTable');
@@ -168,7 +177,7 @@ describe('FundingListsSearchComponent.exportListSearchResults (FS-2033)', () => 
       { caForDocEmitter: { next: jasmine.createSpy('next') } } as any,
       loaderServiceSpy,
       jasmine.createSpyObj('FundingSubmissionsStateService', ['consumeFreshNavigationRequest', 'getSearchListsState', 'isFreshNavigationRequested', 'saveSearchListsState']),
-      jasmine.createSpyObj('AppUserSessionService', ['hasRole'])
+      createUserSessionSpy()
     );
   });
 
@@ -357,7 +366,7 @@ describe('FundingListsSearchComponent.exportListSearchResults (FS-2033)', () => 
     const stateService = (component as any).stateService;
     stateService.consumeFreshNavigationRequest.and.returnValue(true);
     stateService.getSearchListsState.and.returnValue(null);
-    (component as any).userSessionService.hasRole.and.returnValue(true);
+    (component as any).userSessionService.hasRole.and.callFake((role: string) => role === roleNames.DOC_FUNDING_LIST_COR);
     (component as any).filterForm = {
       resetForm: jasmine.createSpy('resetForm'),
       form: { value: {} }
@@ -519,7 +528,7 @@ describe('FundingListsSearchComponent.exportListSearchResults (FS-2033)', () => 
       { caForDocEmitter: { next: jasmine.createSpy('next') } } as any,
       jasmine.createSpyObj('LoaderService', ['show', 'hide']),
       jasmine.createSpyObj('FundingSubmissionsStateService', ['consumeFreshNavigationRequest', 'getSearchListsState', 'isFreshNavigationRequested', 'saveSearchListsState']),
-      jasmine.createSpyObj('AppUserSessionService', ['hasRole'])
+      createUserSessionSpy()
     );
     (localComponent as any).userSessionService.hasRole.and.callFake(
       (role: string) => role === roleNames.GM_LEADERSHIP
@@ -546,7 +555,7 @@ describe('FundingListsSearchComponent.exportListSearchResults (FS-2033)', () => 
       { caForDocEmitter: { next: jasmine.createSpy('next') } } as any,
       jasmine.createSpyObj('LoaderService', ['show', 'hide']),
       jasmine.createSpyObj('FundingSubmissionsStateService', ['consumeFreshNavigationRequest', 'getSearchListsState', 'isFreshNavigationRequested', 'saveSearchListsState']),
-      jasmine.createSpyObj('AppUserSessionService', ['hasRole'])
+      createUserSessionSpy()
     );
     (localComponent as any).userSessionService.hasRole.and.callFake(
       (role: string) => role === roleNames.GM_LEADERSHIP || role === roleNames.OEFIA_CERTIFIER
@@ -620,7 +629,7 @@ describe('FundingListsSearchComponent.exportListSearchResults (FS-2033)', () => 
       { caForDocEmitter: { next: jasmine.createSpy('next') } } as any,
       jasmine.createSpyObj('LoaderService', ['show', 'hide']),
       stateService,
-      jasmine.createSpyObj('AppUserSessionService', ['hasRole'])
+      createUserSessionSpy()
     );
     (localComponent as any).userSessionService.hasRole.and.callFake(
       (role: string) => role === roleNames.GM_LEADERSHIP

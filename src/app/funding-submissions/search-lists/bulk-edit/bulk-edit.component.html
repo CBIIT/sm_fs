@@ -60,9 +60,6 @@
     <div *ngIf="fundingRecoveryError" class="alert alert-danger" role="alert">{{fundingRecoveryError}}</div>
     <div *ngIf="savedChangesNeedRefresh && (!isSaving || showSaveProgressMessages)" class="alert alert-warning" role="alert">
       Some grants require a saved-value refresh before they can be saved again.
-      <button type="button" class="btn btn-link btn-sm" (click)="refreshSavedFunding()" [disabled]="isSaving">
-        Retry refresh
-      </button>
     </div>
     <ng-container *ngIf="!isSaving || showSaveProgressMessages">
       <div *ngFor="let row of unknownRecoveryRows" class="alert alert-warning" role="alert">
@@ -85,7 +82,6 @@
         <a [href]="technicalSupportMailto">Technical Support</a> for support.
       </ng-container>
       <ng-template #docPayDefaultsErrorText>{{docPayDefaultsError}}</ng-template>
-      <button type="button" class="btn btn-link btn-sm" (click)="loadDocPayDefaults()">Retry defaults</button>
     </div>
 
     <!-- Bulk-apply form -->
