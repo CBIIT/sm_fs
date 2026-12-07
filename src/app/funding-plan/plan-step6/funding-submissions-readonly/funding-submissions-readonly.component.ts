@@ -1,11 +1,11 @@
 import { AfterViewInit, Component, Input, OnChanges, OnDestroy, OnInit, TemplateRef, ViewChild } from '@angular/core';
 import { DataTableDirective } from 'angular-datatables';
 import { NGXLogger } from 'ngx-logger';
-import { Subject } from 'rxjs';
+import { Subject, Subscription } from 'rxjs';
 import { AppPropertiesService } from '@cbiit/i2ecui-lib';
-import { FundingSubmissionListGrantDto } from '@cbiit/i2efsws-lib';
+import { FundingSubmissionListGrantDto, FundingSubmissionsService } from '@cbiit/i2efsws-lib';
 import { PlanModel } from '../../../model/plan/plan-model';
-import { formatNciDecision } from '../../../utils/funding-submission-format';
+import { NciDecisionCellRendererComponent } from '../../../table-cell-renderers/nci-decision-cell-renderer/nci-decision-cell-renderer.component';
 
 @Component({
   selector: 'app-funding-submissions-readonly',
@@ -16,6 +16,7 @@ export class FundingSubmissionsReadonlyComponent implements OnInit, AfterViewIni
   @Input() grants: FundingSubmissionListGrantDto[] | null = null;
   @ViewChild(DataTableDirective) dtElement: DataTableDirective;
   @ViewChild('fullGrantNumberRenderer') fullGrantNumberRenderer: TemplateRef<unknown>;
+  @ViewChild('nciDecisionRenderer') nciDecisionRenderer: TemplateRef<NciDecisionCellRendererComponent>;
   @ViewChild('submissionValueRenderer') submissionValueRenderer: TemplateRef<unknown>;
 
   dtOptions: any = {};
@@ -26,6 +27,7 @@ export class FundingSubmissionsReadonlyComponent implements OnInit, AfterViewIni
   i2eURL = '';
 
   private planGrants: FundingSubmissionListGrantDto[] = [];
+  private loadSubscription: Subscription;
   private initialized = false;
   private destroyed = false;
   private readonly currencyFormatter = new Intl.NumberFormat('en-US', {
@@ -35,6 +37,7 @@ export class FundingSubmissionsReadonlyComponent implements OnInit, AfterViewIni
   constructor(
     private planModel: PlanModel,
     private propertiesService: AppPropertiesService,
+    private fundingSubmissionsService: FundingSubmissionsService,
     private logger: NGXLogger
   ) { }
 
@@ -49,6 +52,22 @@ export class FundingSubmissionsReadonlyComponent implements OnInit, AfterViewIni
       institutionCity: grant.institutionCity,
       institutionState: grant.institutionState
     }));
+    if (this.grants !== null || !this.planGrants.length) {
+      return;
+    }
+
+    const selectedGrants = this.planGrants;
+    const applIds = [...new Set(selectedGrants.map(grant => grant.applId))];
+    this.loadSubscription = this.fundingSubmissionsService.getPfrListGrants(applIds).subscribe({
+      next: submissions => {
+        this.planGrants = selectedGrants.flatMap(grant => {
+          const memberships = (submissions ?? []).filter(submission => submission.applId === grant.applId);
+          return memberships.length ? memberships.map(submission => ({ ...grant, ...submission })) : [grant];
+        });
+        this.ngOnChanges();
+      },
+      error: error => this.logger.error('Failed to load PFR funding submissions', error, { applIds })
+    });
   }
 
   ngAfterViewInit(): void {
@@ -71,7 +90,11 @@ export class FundingSubmissionsReadonlyComponent implements OnInit, AfterViewIni
           ngTemplateRef: { ref: this.fullGrantNumberRenderer }
         },
         this.valueColumn('DOC Decision', 'docDecision', '9%'),
-        this.valueColumn('NCI Director Decision', 'nciDecision', '15%'),
+        {
+          title: 'NCI Director Decision', data: 'nciDecision', width: '15%', defaultContent: '',
+          render: () => '',
+          ngTemplateRef: { ref: this.nciDecisionRenderer }
+        },
         this.valueColumn('DOC % Red', 'docRecommendedReductionPct', '8%'),
         this.valueColumn('DOC Rec $', 'docRecommendedAmount', '8%'),
         this.valueColumn('DOC Priority', 'docPriority', '8%'),
@@ -108,9 +131,6 @@ export class FundingSubmissionsReadonlyComponent implements OnInit, AfterViewIni
   }
 
   displayValue(grant: FundingSubmissionListGrantDto, field: keyof FundingSubmissionListGrantDto): string {
-    if (field === 'nciDecision') {
-      return formatNciDecision(grant) || 'None';
-    }
     if (field === 'docNciSelectionName') {
       return grant.docNciSelectionName || grant.docNciSelection || 'None';
     }
@@ -126,13 +146,16 @@ export class FundingSubmissionsReadonlyComponent implements OnInit, AfterViewIni
       return this.currencyFormatter.format(Number(value));
     }
     if (field === 'docRecommendedReductionPct') {
-      return `${value}% Cut`;
+      return `${value}%`;
     }
     return String(value);
   }
 
   ngOnDestroy(): void {
     this.destroyed = true;
+    if (this.loadSubscription && !this.loadSubscription.closed) {
+      this.loadSubscription.unsubscribe();
+    }
     if (this.dtTrigger && !this.dtTrigger.closed) {
       this.dtTrigger.unsubscribe();
     }

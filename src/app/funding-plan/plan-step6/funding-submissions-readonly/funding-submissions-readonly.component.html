@@ -21,6 +21,11 @@
                                      [grantViewerUrl]="grantViewerUrl" [i2eURL]="i2eURL">
   </app-full-grant-number-cell-renderer>
 </ng-template>
+<ng-template #nciDecisionRenderer let-data="adtData">
+  <app-nci-decision-cell-renderer *ngIf="data.listId != null || data.nciDecision; else noMembershipDecision"
+                                [data]="data"></app-nci-decision-cell-renderer>
+  <ng-template #noMembershipDecision>None</ng-template>
+</ng-template>
 <ng-template #submissionValueRenderer let-data="adtData" let-field="field">
   {{ displayValue(data, field) }}
 </ng-template>

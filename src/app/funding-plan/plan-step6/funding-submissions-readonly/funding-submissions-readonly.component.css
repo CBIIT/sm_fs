@@ -24,7 +24,6 @@
 
 :host ::ng-deep table.dataTable th {
   background-color: #fff;
-  text-align: center;
 }
 
 :host ::ng-deep table.dataTable tbody td {
