@@ -25,7 +25,7 @@
           <tr *ngFor="let submission of submissions.length ? submissions : emptySubmissionRows" [attr.data-list-id]="submission.listId">
             <td>{{ submission.docDecision || 'None' }}</td>
             <td>{{ submissions.length ? nciDecision(submission) : 'None' }}</td>
-            <td>{{ submission.docRecommendedReductionPct != null ? submission.docRecommendedReductionPct + '% Cut' : 'None' }}</td>
+            <td>{{ submission.docRecommendedReductionPct != null ? submission.docRecommendedReductionPct + '%' : 'None' }}</td>
             <td>{{ submission.docRecommendedAmount != null ? (submission.docRecommendedAmount | currency:'USD':'symbol':'1.0-0') : 'None' }}</td>
             <td>{{ submission.docPriority ?? 'None' }}</td>
             <td>{{ submission.docNciSelectionName || submission.docNciSelection || 'None' }}</td>
