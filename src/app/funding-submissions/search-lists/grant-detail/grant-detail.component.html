@@ -240,8 +240,11 @@
           <tr>
             <td class="grid-label">PFR:</td>
             <td class="grid-item">
-              <!-- <a *ngIf="data.pfr && pfrRouterLink" [routerLink]="pfrRouterLink" target="_blank" rel="noopener noreferrer">{{data.pfr}}</a> -->
-              <span>{{data.pfr || '-'}}</span>
+              <a *ngIf="data.pfr && pfrRouterLink else noPfr" [routerLink]="pfrRouterLink" target="_blank" rel="noopener noreferrer">{{data.pfr}}</a>
+              <ng-template #noPfr>
+                <span>-</span>
+              </ng-template>
+              <!-- <span>{{data.pfr || '-'}}</span> -->
             </td>
             <td class="grid-label">Priority Score:</td>
             <td class="grid-item">{{data.priorityScoreDisplay || '-'}}</td>
