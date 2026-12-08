@@ -1362,7 +1362,7 @@ describe('FundingListsComponent FS-2408 grant-number filter (rendered template)'
         fixture.detectChanges();
 
         expect(root.querySelector('p[role="status"]')?.textContent.trim())
-          .toBe('There are currently no grants in this tab');
+          .toBe('There are currently no grants in this status.');
         expect(root.querySelector('p[role="status"]').classList.contains('font-italic')).toBeTrue();
         expect(content.hidden).toBeTrue();
         expect(content.contains(root.querySelector('.doc-filters'))).toBeTrue();
