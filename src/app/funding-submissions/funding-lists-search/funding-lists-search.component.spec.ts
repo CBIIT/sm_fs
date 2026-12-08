@@ -82,6 +82,15 @@ describe('FundingListsSearchComponent List ID lookup (FS-2789)', () => {
     expect(component.selectedDocs).toEqual(['DCB']);
   });
 
+  it('sizes List Name from the data and retains horizontal scrolling', () => {
+    component.ngAfterViewInit();
+
+    expect(component.dtOptions.autoWidth).toBeTrue();
+    expect(component.dtOptions.scrollX).toBeTrue();
+    const listNameColumn = component.dtOptions.columns.find(column => column.data === 'selectionDateName');
+    expect(listNameColumn.width).toBeUndefined();
+  });
+
   it('leaves options empty when the lookup returns an empty array', () => {
     initializeWithDataTables(component);
 

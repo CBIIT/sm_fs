@@ -283,7 +283,7 @@ export class FundingListsSearchComponent implements OnInit, AfterViewInit, OnDes
       processing: false,
       scrollX: true,
       scrollCollapse: true,
-      autoWidth: false,
+      autoWidth: true,
       language: {
         paginate: {
           first: '<i class="far fa-chevron-double-left" title="First"></i>',
@@ -311,7 +311,6 @@ export class FundingListsSearchComponent implements OnInit, AfterViewInit, OnDes
         {
           title: 'List Name',
           data: 'selectionDateName',
-          width: '130px',
           defaultContent: ''
         }, // 2
         {
