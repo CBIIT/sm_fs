@@ -271,10 +271,10 @@
             <td class="grid-item" colspan="3">
               <div *ngIf="!isFundingFieldsEditMode">
                 <div>{{data.justificationText || ''}}</div>
-                <div *ngIf="justificationDocuments.length > 0" class="small text-muted mt-2">
+                <div *ngIf="justificationDocuments.length > 0" class="text-muted mt-2">
                   <div class="fw-semibold mb-1">Attached file(s):</div>
                   <div *ngFor="let doc of justificationDocuments" class="d-block">
-                    <button type="button" class="btn btn-link btn-sm p-0 text-start text-primary" (click)="downloadDocument(doc.id, doc.docFilename)">
+                    <button type="button" class="btn btn-link btn p-0 text-start text-primary" (click)="downloadDocument(doc.id, doc.docFilename)">
                       {{doc.docFilename}}
                     </button>
                     <span> - Added by {{doc.uploadByName || doc.createUserId || 'Unknown'}} on {{doc.createDate | date:'MM/dd/yyyy'}}</span>
@@ -293,15 +293,15 @@
                 <div class="small text-muted mb-1">
                   You may upload Microsoft Word, Rich Text Format, Microsoft Excel, or Adobe Acrobat document(s) only. Max file size is 10MB
                 </div>
-                <div *ngIf="visiblePersistedDocuments.length > 0" class="small text-muted mb-1">
+                <div *ngIf="visiblePersistedDocuments.length > 0" class="text-muted mb-1">
                   <div class="fw-semibold mb-1">Attached file(s):</div>
                   <div *ngFor="let doc of visiblePersistedDocuments" class="d-flex align-items-center gap-2 mb-1">
-                    <button type="button" class="btn btn-link btn-sm p-0 text-start text-primary" (click)="downloadDocument(doc.id, doc.docFilename)">
+                    <button type="button" class="btn btn-link btn p-0 text-start text-primary" (click)="downloadDocument(doc.id, doc.docFilename)">
                       {{doc.docFilename}}
                     </button>
                     <span> - Added by {{doc.uploadByName || doc.createUserId || 'Unknown'}} on {{doc.createDate | date:'MM/dd/yyyy'}}</span>
                     <button type="button" class="btn btn-link btn-sm p-0 text-danger" title="Remove file" (click)="onRemovePersistedDocument(doc.id)">
-                      <i class="fas fa-trash" aria-hidden="true"></i>
+                      <i class="fas fa-trash ms-1" aria-hidden="true"></i>
                     </button>
                   </div>
                 </div>
