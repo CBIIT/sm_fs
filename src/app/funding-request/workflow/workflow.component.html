@@ -1,5 +1,8 @@
 <app-approved-costs *ngIf="showApprovedCosts()" [approvingState]="approvingState" id="workflow-approved-cost">
 </app-approved-costs>
+
+<app-funding-submission [applId]="requestModel.requestDto?.applId">
+</app-funding-submission>
 <ng-content>
 
 </ng-content>

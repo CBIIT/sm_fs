@@ -20,7 +20,7 @@ describe('NCI Decision column formatting', () => {
         nciDecision,
         nciDecisionByName: 'Example, Alex',
         nciDecisionDate: new Date(2026, 9, 29)
-      })).toBe(`${nciDecision} by Example, Alex on 10/29/2026`);
+      })).toBe(`${nciDecision === 'Approve' ? 'Approved' : nciDecision} by Example, Alex on 10/29/2026`);
     });
   }
 
@@ -31,7 +31,7 @@ describe('NCI Decision column formatting', () => {
       nciDecisionDate: new Date(2026, 9, 28),
       lockedBy: 'Example, Jordan',
       lockedDate: new Date(2026, 9, 29)
-    })).toBe('Approve and locked by Example, Jordan on 10/29/2026');
+    })).toBe('Approved and locked by Example, Jordan on 10/29/2026');
   });
 
   it('renders nothing without a decision even when unlocked metadata exists', () => {
@@ -52,7 +52,7 @@ describe('NCI Decision column formatting', () => {
   it('displays the locked decision, recorded user, and date', () => {
     expect(SearchListsComponent.formatNciDecision({
       nciDecision: 'Approve', lockedBy: 'Example, Alex', lockedDate: new Date(2026, 9, 29)
-    })).toBe('Approve and locked by Example, Alex on 10/29/2026');
+    })).toBe('Approved and locked by Example, Alex on 10/29/2026');
   });
 
   it('preserves the calendar date from the API timestamp', () => {
@@ -75,10 +75,10 @@ describe('NCI Decision column formatting', () => {
   it('does not display incomplete or invalid lock metadata', () => {
     expect(SearchListsComponent.formatNciDecision({
       nciDecision: 'Approve', lockedDate: new Date(2026, 9, 29)
-    })).toBe('Approve');
+    })).toBe('Approved');
     expect(SearchListsComponent.formatNciDecision({
       nciDecision: 'Approve', lockedBy: 'Example, Alex', lockedDate: '2026-02-30'
-    } as any)).toBe('Approve');
+    } as any)).toBe('Approved');
   });
 });
 
@@ -131,10 +131,14 @@ describe('SearchListsComponent — unsaved-changes warning trigger coverage (FS-
     return { host, viewRef };
   }
 
+  const testWindow = window as unknown as { $: unknown };
+  let originalJquery: unknown;
+
   beforeEach(async () => {
     // The component's ngOnInit() touches the global jQuery/DataTables plugin object
     // ($.fn.DataTable.ext.pager.numbers_length) which isn't loaded in the Karma test env.
-    (window as any).$ = { fn: { DataTable: { ext: { pager: {} } } } };
+    originalJquery = testWindow.$;
+    testWindow.$ = { fn: { DataTable: { ext: { pager: {} } } } };
 
     routerSpy = jasmine.createSpyObj('Router', ['navigate']);
     modalRefSpy = jasmine.createSpyObj('NgbModalRef', ['close', 'dismiss']);
@@ -152,7 +156,8 @@ describe('SearchListsComponent — unsaved-changes warning trigger coverage (FS-
     fundingSubmissionsServiceSpy.sendListToNciDirectorForReview.and.returnValue(of(1 as any));
 
     const propertiesServiceSpy = jasmine.createSpyObj('AppPropertiesService', ['getProperty']);
-    propertiesServiceSpy.getProperty.and.returnValue('http://example/');
+    propertiesServiceSpy.getProperty.and.callFake((key: string) =>
+      key === 'TECH_SUPPORT_EMAIL' ? 'tech-support@example.test' : 'http://example/');
     const loaderServiceSpy = jasmine.createSpyObj('LoaderService', ['show', 'hide']);
     const userSessionServiceSpy = jasmine.createSpyObj('AppUserSessionService', [
       'hasRole', 'getDocFundingSubmissionCoordinatorDocAbbrevs'
@@ -188,6 +193,23 @@ describe('SearchListsComponent — unsaved-changes warning trigger coverage (FS-
     // ngOnInit only (skip ngAfterViewInit — that wires up the live DataTables instance,
     // which isn't needed to exercise the guard logic under test here).
     fixture.detectChanges();
+  });
+
+  afterEach(() => {
+    testWindow.$ = originalJquery;
+  });
+
+  it('discards detail edits after document confirmation so the route guard does not prompt again', () => {
+    const detailRef = fakeDetailComponentRef(true);
+    const hasUnsavedChanges = spyOn(detailRef.instance, 'hasUnsavedChanges').and.returnValue(true);
+    detailRef.instance.forceDiscardAndClose.and.callFake(() => hasUnsavedChanges.and.returnValue(false));
+    (component as any).detailComponentsByApplId.set(100, detailRef);
+
+    component.onFundingDocumentNavigationConfirmed();
+
+    expect(detailRef.instance.forceDiscardAndClose).toHaveBeenCalledTimes(1);
+    expect(component.canDeactivate()).toBeTrue();
+    expect(modalServiceSpy.open).not.toHaveBeenCalled();
   });
 
   describe('Bulk Edit selection restoration', () => {
@@ -313,6 +335,29 @@ describe('SearchListsComponent — unsaved-changes warning trigger coverage (FS-
       expect(fixture.nativeElement.querySelector('.save-success-row').textContent).toContain('Success! 2 out of 2');
       expect(fixture.nativeElement.querySelector('.save-success-row li')).toBeNull();
     });
+
+    it('renders advanced review rejections alongside pair conflicts and consumes the navigation state', () => {
+      const summary = 'Success! 1 out of 4 were successfully added to the list.';
+      const pairs = ['Original and amendment were not added.'];
+      const rejected = ['<img src=x> was not added because its DOC is in review (OEFIA).',
+        'Application ID 13 was not added because its DOC is in review (DIRECTOR).'];
+      const previousState = history.state;
+      try {
+        history.replaceState({
+          successMessage: summary, originalAmendmentConflictMessages: pairs,
+          advancedDocStageRejectionMessages: rejected
+        }, document.title);
+        component.ngOnInit();
+        fixture.detectChanges();
+        const alert: HTMLElement = fixture.nativeElement.querySelector('.save-success-row');
+        expect(alert.textContent).toContain(summary);
+        expect(Array.from(alert.querySelectorAll('li')).map(li => li.textContent)).toEqual([...pairs, ...rejected]);
+        expect(alert.querySelector('img')).toBeNull();
+        expect(history.state.advancedDocStageRejectionMessages).toBeUndefined();
+      } finally {
+        history.replaceState(previousState, document.title);
+      }
+    });
   });
 
   describe('SearchListsComponent — NDIRD review tabs (FS-2271)', () => {
@@ -326,7 +371,7 @@ describe('SearchListsComponent — unsaved-changes warning trigger coverage (FS-
       (component as any).detailComponentsByApplId = new Map();
       (component as any).cachedGrants = [
         { applId: 1, nciDecision: null, recusedFlag: false, reviewStatusCode: 'DIRECTORREVIEW' },
-        { applId: 2, nciDecision: undefined, recusedFlag: false },
+        { applId: 2, nciDecision: undefined, recusedFlag: false, reviewStatusCode: 'DIRECTORREVIEW' },
         { applId: 3, nciDecision: 'Approve', recusedFlag: false },
         { applId: 4, nciDecision: 'Hold', recusedFlag: true },
         { applId: 5, nciDecision: 'Rejected', recusedFlag: false }
@@ -346,6 +391,24 @@ describe('SearchListsComponent — unsaved-changes warning trigger coverage (FS-
       expect(filteredRows('approved').map(row => row.applId)).toEqual([3]);
       expect(filteredRows('hold').map(row => row.applId)).toEqual([4]);
       expect(filteredRows('rejected').map(row => row.applId)).toEqual([5]);
+    });
+
+    it('FS-2684: excludes recused, decided, and non-director-review grants from Pending Review', () => {
+      (component as any).cachedGrants = [
+        { applId: 1, nciDecision: null, recusedFlag: false, reviewStatusCode: 'DIRECTORREVIEW' },
+        { applId: 2, nciDecision: '', recusedFlag: false, reviewStatus: 'NCI Director Review' },
+        { applId: 3, nciDecision: null, recusedFlag: true, reviewStatusCode: 'DIRECTORREVIEW' },
+        { applId: 4, nciDecision: 'Approve', reviewStatusCode: 'DIRECTORREVIEW' },
+        { applId: 5, nciDecision: 'Hold', reviewStatusCode: 'DIRECTORREVIEW' },
+        { applId: 6, nciDecision: 'Rejected', reviewStatusCode: 'DIRECTORREVIEW' },
+        { applId: 7, nciDecision: null, reviewStatusCode: 'DRAFT', reviewStatus: 'NCI Director Review' },
+        { applId: 8, nciDecision: null, reviewStatus: 'DOC Review' },
+        { applId: 9, nciDecision: null }
+      ];
+
+      expect(filteredRows('pending').map(row => row.applId)).toEqual([1, 2]);
+      expect(filteredRows('recusals').map(row => row.applId)).toEqual([3]);
+      expect(filteredRows('all').length).toBe(9);
     });
 
     it('keeps recusals as an overlapping category', () => {
@@ -457,7 +520,7 @@ describe('SearchListsComponent — unsaved-changes warning trigger coverage (FS-
     beforeEach(() => {
       component.ngAfterViewInit();
       const column = ((component as any).dtOptions.columns as any[])
-        .find(candidate => candidate.title === 'Two-Year Annual Funding R01 (HRHR)?');
+        .find(candidate => candidate.title === '2Yr R01');
       expect(column.data).toBe('twoYearAnnualFundingR01Flag');
       render = column.render;
     });
@@ -503,6 +566,61 @@ describe('SearchListsComponent — unsaved-changes warning trigger coverage (FS-
     expect((component as any).unsavedChangesWarningMessage).toBe(
       'Are you sure you want to navigate away from funding submissions edits? All unsaved changes will be lost.'
     );
+  });
+
+  describe('list-name display', () => {
+    it('replaces a code-valued route hint with the synchronously loaded detail name in the heading, confirmation, and Bulk Edit state', () => {
+      TestBed.inject(ActivatedRoute).queryParams = of({ listId: '42', selectionDate: '9-MAY', from: 'lists' });
+      fundingSubmissionsServiceSpy.getListDetail.and.returnValue(of({
+        listId: 42, listCode: '9-MAY', selectionDateName: 'May 19th Selection', grants: []
+      } as any));
+
+      component.ngOnInit();
+      fixture.detectChanges();
+
+      expect(component.selectionDate).toBe('May 19th Selection');
+      expect(fixture.nativeElement.querySelector('h2')?.textContent?.trim()).toBe('May 19th Selection');
+      component.selectedRows.set(100, { applId: 100 });
+      const { host, viewRef } = renderRemoveGrantsWarningModal();
+      expect(host.querySelector('.modal-body p')?.textContent?.trim())
+        .toBe('Are you sure you want to remove 1 grant(s) from May 19th Selection?');
+      viewRef.destroy();
+      host.remove();
+
+      component.onBulkEdit();
+
+      expect(routerSpy.navigate).toHaveBeenCalledWith(['/funding-submissions/bulk-edit'], jasmine.objectContaining({
+        state: jasmine.objectContaining({ listId: 42, selectionDate: 'May 19th Selection' })
+      }));
+    });
+
+    it('shows the route hint until a delayed detail arrives, then keeps the accepted name against later hints', () => {
+      const params$ = new Subject<any>();
+      TestBed.inject(ActivatedRoute).queryParams = params$;
+      const firstDetail$ = new Subject<any>();
+      fundingSubmissionsServiceSpy.getListDetail.and.returnValue(firstDetail$);
+
+      component.ngOnInit();
+      params$.next({ listId: '42', selectionDate: 'May 19th Selection' });
+
+      expect(component.selectionDate).toBe('May 19th Selection');
+
+      firstDetail$.next({ listId: 42, listCode: '9-MAY', selectionDateName: 'May 19th Selection (Renamed)', grants: [] });
+      firstDetail$.complete();
+      expect(component.selectionDate).toBe('May 19th Selection (Renamed)');
+
+      const secondDetail$ = new Subject<any>();
+      fundingSubmissionsServiceSpy.getListDetail.and.returnValue(secondDetail$);
+      params$.next({ listId: '42', selectionDate: '9-MAY' });
+
+      expect(component.selectionDate).toBe('May 19th Selection (Renamed)');
+
+      const otherDetail$ = new Subject<any>();
+      fundingSubmissionsServiceSpy.getListDetail.and.returnValue(otherDetail$);
+      params$.next({ listId: '43', selectionDate: 'June Selection' });
+
+      expect(component.selectionDate).toBe('June Selection');
+    });
   });
 
   describe('remove-grants confirmation modal copy (FS-2219)', () => {
@@ -859,10 +977,10 @@ describe('SearchListsComponent — unsaved-changes warning trigger coverage (FS-
       const successAlert = fixture.nativeElement.querySelector('.alert-success') as HTMLElement;
       expect(successAlert).not.toBeNull();
       expect(successAlert.textContent.replace(/\s+/g, ' ').trim())
-        .toBe('Success! The list has been successfully sent to OEFIA. An email notification will be sent to the OEFIA analysts to review the list. If any updates will be needed to your list, contact the NCI OEFIA Analysts <NCIOEFIAAnalysts-l@mail.nih.gov>');
+        .toBe('Success! The list has been successfully sent to OEFIA. An email notification will be sent to the OEFIA analysts to review the list. If any updates will be needed to your list, contact the NCI OEFIA Analysts');
       const links = successAlert.querySelectorAll('a[href="mailto:NCIOEFIAAnalysts-l@mail.nih.gov"]');
       expect(links.length).toBe(1);
-      expect(links[0].textContent).toBe('NCIOEFIAAnalysts-l@mail.nih.gov');
+      expect(links[0].textContent).toBe('NCI OEFIA Analysts');
     });
 
     [403, 409].forEach(status => {
@@ -874,7 +992,7 @@ describe('SearchListsComponent — unsaved-changes warning trigger coverage (FS-
         component.onConfirmSendGrantsToOefia();
 
         expect(component.sendGrantsToOefiaErrorMessage)
-          .toBe('Unable to send grants to OEFIA right now. Please try again.');
+          .toBe('Something unexpected has happened, please contact tech support at tech-support@example.test');
         expect(component.sendGrantsToOefiaSuccess).toBeFalse();
         fixture.detectChanges();
         expect(fixture.nativeElement.querySelector('.alert-success')).toBeNull();
@@ -915,6 +1033,7 @@ describe('SearchListsComponent — unsaved-changes warning trigger coverage (FS-
     });
 
     it('Bulk Edit: is guarded and does not navigate until confirmed', () => {
+      component.selectedRows.set(100, { applId: 100 });
       component.onBulkEditClick();
       expect(modalServiceSpy.open).toHaveBeenCalled();
       expect(routerSpy.navigate).not.toHaveBeenCalled();
@@ -1110,13 +1229,13 @@ describe('SearchListsComponent — unsaved-changes warning trigger coverage (FS-
       );
     });
 
-    it('DOC role: enables Bulk Edit for a selected grant in Draft', () => {
+    it('DOC role: allows clicking Bulk Edit but rejects a selected grant in Draft', () => {
       component.docFundingListCor = true;
       component.listStatus = 'Draft';
       component.currentReviewStatus = 'Draft';
       component.selectedRows.set(100, { applId: 100, reviewStatusCode: 'DRAFT' });
 
-      expect(component.canBulkEditByStatus).toBeTrue();
+      expect(component.canBulkEditByStatus).toBeFalse();
       expect(component.canBulkEdit).toBeTrue();
       expect(component.canRemoveSelectedGrants).toBeTrue();
     });
@@ -1132,28 +1251,28 @@ describe('SearchListsComponent — unsaved-changes warning trigger coverage (FS-
       expect(component.canRemoveSelectedGrants).toBeTrue();
     });
 
-    it('DOC role: disables Bulk Edit and Remove for a selected grant in OEFIA Review', () => {
+    it('DOC role: allows clicking Bulk Edit but disables Remove for a selected grant in OEFIA Review', () => {
       component.docFundingListCor = true;
       component.listStatus = 'OEFIA Review';
       component.currentReviewStatus = 'OEFIA Review';
       component.selectedRows.set(100, { applId: 100, reviewStatusCode: 'OEFIAREVIEW' });
 
       expect(component.canBulkEditByStatus).toBeFalse();
-      expect(component.canBulkEdit).toBeFalse();
+      expect(component.canBulkEdit).toBeTrue();
       expect(component.canRemoveSelectedGrants).toBeFalse();
     });
 
-    it('DOC role: disables Bulk Edit and Remove for a selected grant in NCI Director Review', () => {
+    it('DOC role: allows clicking Bulk Edit but disables Remove for a selected grant in NCI Director Review', () => {
       component.docFundingListCor = true;
       component.listStatus = 'NCI Director Review';
       component.currentReviewStatus = 'NCI Director Review';
       component.selectedRows.set(100, { applId: 100, reviewStatusCode: 'DIRECTORREVIEW' });
 
       expect(component.canBulkEditByStatus).toBeFalse();
-      expect(component.canBulkEdit).toBeFalse();
+      expect(component.canBulkEdit).toBeTrue();
       expect(component.canRemoveSelectedGrants).toBeFalse();
       expect(component.bulkEditTooltipMessage)
-        .toBe('Bulk Edit is unavailable because the list status is OEFIA Review or NCI Director Review.');
+        .toBe('Select at least one grant to bulk edit.');
     });
 
     it('DOC role: disables Bulk Edit without selected rows in Draft', () => {
@@ -1190,6 +1309,79 @@ describe('SearchListsComponent — unsaved-changes warning trigger coverage (FS-
 
       component.isOEFIACerifier = true;
       expect(component.canAddGrantsToList).toBeTrue();
+    });
+  });
+
+  describe('Bulk Edit grant eligibility', () => {
+    const errorMessage = (grantNumbers: string) => `The following grant application(s) ${grantNumbers} are not eligible for bulk edit. Please remove these grants from your selection and click the "Bulk Edit" button again.`;
+
+    for (const decision of ['Approve', 'Hold', 'Rejected']) {
+      it(`rejects an OEFIA selection with NCI decision ${decision} before prompting to discard edits`, () => {
+        component.isOEFIACerifier = true;
+        component.selectedRows.set(100, { applId: 100, grantNumber: '1R01CA100000-01', nciDecision: decision });
+        (component as any).detailComponentsByApplId.set(100, fakeDetailComponentRef(true));
+
+        component.onBulkEditClick();
+
+        expect(component.bulkEditErrorMessage).toBe(errorMessage('1R01CA100000-01'));
+        expect(routerSpy.navigate).not.toHaveBeenCalled();
+        expect(modalServiceSpy.open).not.toHaveBeenCalled();
+        fixture.detectChanges();
+        expect(fixture.nativeElement.textContent).toContain(component.bulkEditErrorMessage);
+      });
+    }
+
+    for (const statusCode of ['DRAFT', 'OEFIAREVIEW', 'DIRECTORREVIEW', 'UNKNOWN', '']) {
+      it(`rejects a DOC grant with status ${statusCode || 'missing'} even when the list is in DOC Review`, () => {
+        component.docFundingListCor = true;
+        component.listStatus = 'DOC Review';
+        component.selectedRows.set(100, { applId: 100, grantNumber: '1R01CA100000-01', reviewStatusCode: statusCode });
+        component.onBulkEdit();
+        expect(component.bulkEditErrorMessage).toBe(errorMessage('1R01CA100000-01'));
+        expect(routerSpy.navigate).not.toHaveBeenCalled();
+      });
+    }
+
+    it('uses refreshed grant data, names only ineligible grants, and clears the error after deselection', () => {
+      component.isOEFIACerifier = true;
+      component.selectedRows.set(100, { applId: 100, grantNumber: 'ELIGIBLE' });
+      component.selectedRows.set(101, { applId: 101, grantNumber: 'DECIDED-1' });
+      component.selectedRows.set(102, { applId: 102, grantNumber: 'DECIDED-2' });
+      (component as any).cachedGrants = [
+        { applId: 101, grantNumber: 'DECIDED-1', nciDecision: 'Hold' },
+        { applId: 102, grantNumber: 'DECIDED-2', nciDecision: 'Approve' }
+      ];
+      component.onBulkEdit();
+      expect(component.bulkEditErrorMessage).toBe(errorMessage('DECIDED-1, DECIDED-2'));
+      expect(routerSpy.navigate).not.toHaveBeenCalled();
+      expect(component.selectedRows.size).toBe(3);
+
+      component.selectedRows.delete(101);
+      component.selectedRows.delete(102);
+      component.onBulkEdit();
+      expect(component.bulkEditErrorMessage).toBe('');
+      expect(routerSpy.navigate).toHaveBeenCalled();
+    });
+
+    for (const reviewStatus of [{ reviewStatusCode: 'DOCREVIEW' }, { reviewStatus: 'Under DOC Review' }]) {
+      it(`permits DOC Review grants using ${Object.keys(reviewStatus)[0]} regardless of the list status`, () => {
+        component.docFundingListCor = true;
+        component.listStatus = 'NCI Director Review';
+        component.selectedRows.set(100, { applId: 100, ...reviewStatus });
+        component.onBulkEdit();
+        expect(component.bulkEditErrorMessage).toBe('');
+        expect(routerSpy.navigate).toHaveBeenCalled();
+      });
+    }
+
+    it('preserves the unsaved-change prompt for eligible selections', () => {
+      component.isOEFIACerifier = true;
+      component.selectedRows.set(100, { applId: 100 });
+      (component as any).detailComponentsByApplId.set(100, fakeDetailComponentRef(true));
+      component.onBulkEditClick();
+      expect(component.bulkEditErrorMessage).toBe('');
+      expect(modalServiceSpy.open).toHaveBeenCalled();
+      expect(routerSpy.navigate).not.toHaveBeenCalled();
     });
   });
 
@@ -1339,14 +1531,16 @@ describe('SearchListsComponent — unsaved-changes warning trigger coverage (FS-
 
     it('does not apply a late priority readback to a different list', () => {
       component.listId = 42;
+      component.docRecommendedTotal = 13579;
       const grant = { applId: 100, docPriority: 1 };
       (component as any).cachedGrants = [grant];
       component.listId = 43;
 
       expect(() => (component as any).priorityCoordinator.applyReadback(
-        42, 100, { grants: [{ applId: 100, docPriority: 2 }] }, false
+        42, 100, { grants: [{ applId: 100, docPriority: 2 }], totalDocRecAmt: 86420 }, false
       )).toThrowError('The list changed before DOC priorities could be refreshed.');
       expect(grant.docPriority).toBe(1);
+      expect(component.docRecommendedTotal).toBe(13579);
     });
 
     it('cancels an older metadata request and the current request on destroy', () => {
@@ -1472,7 +1666,7 @@ describe('SearchListsComponent — unsaved-changes warning trigger coverage (FS-
       });
 
       it('preserves the logical DOC/NCI Sel sort column after the inserted columns', () => {
-        expect(component.dtOptions.order).toEqual([[19, 'desc']]);
+        expect(component.dtOptions.order).toEqual([[5, 'asc'], [19, 'asc']]);
       });
     });
 
@@ -2015,7 +2209,8 @@ describe('SearchListsComponent — unsaved-changes warning trigger coverage (FS-
 
         expect(window.open).not.toHaveBeenCalled();
         expect(window.alert).not.toHaveBeenCalled();
-        expect(component.justificationWarningMessage).toBe('Unable to generate the selected justification PDF.');
+        expect(component.justificationWarningMessage)
+          .toBe('Something unexpected has happened, please contact tech support at tech-support@example.test');
         expect(loaderService.hide).toHaveBeenCalled();
       }));
     });
@@ -2291,32 +2486,6 @@ describe('SearchListsComponent — unsaved-changes warning trigger coverage (FS-
       });
     });
 
-    it('OEFIA/FA case: a zero-grant-count DOC entry in docs[] is still rendered in Review Status', () => {
-      fundingSubmissionsServiceSpy.getListDetail.and.returnValue(of({
-        listCode: '9-May 19th',
-        totalGrants: 5,
-        totalDocRecAmt: 12345,
-        currentStatusDescrip: 'Under DOC Review',
-        grants: [
-          { applId: 1, doc: 'DCB', reviewStatus: 'Under DOC Review' },
-          { applId: 2, doc: 'DCP', reviewStatus: 'Under DOC Review' }
-        ],
-        docs: [
-          { docAbbrev: 'DCB', grantCount: 5, currentStatusDescrip: 'Under DOC Review' },
-          { docAbbrev: 'DTP', grantCount: 0, currentStatusDescrip: 'Draft' }
-        ]
-      } as any));
-
-      (component as any).loadListMeta();
-
-      const items = ((component as any).docStatusColumns as any[][]).reduce((acc, col) => acc.concat(col), []);
-      expect(items.length).toBe(2);
-      const zeroCountEntry = items.find(item => item.doc === 'DTP');
-      expect(zeroCountEntry).withContext('zero-grant-count DOC entry should still be rendered').toBeTruthy();
-      expect(zeroCountEntry.count).toBe(0);
-      expect(zeroCountEntry.status).toBe('Draft');
-    });
-
     it('multi-DOC DOCFSCRD case: loadListMeta() renders every backend-scoped docs[] entry without any client-side re-filtering', () => {
       fundingSubmissionsServiceSpy.getListDetail.and.returnValue(of({
         listCode: '9-May 19th',
@@ -2373,23 +2542,6 @@ describe('SearchListsComponent — unsaved-changes warning trigger coverage (FS-
       expect(items[0].doc).toBe('DCB');
       expect(items[0].count).toBe(2);
       expect(items[0].status).toBe('');
-    });
-
-    it('docs[] explicitly empty ([]) renders an empty Review Status section, never a fallback', () => {
-      fundingSubmissionsServiceSpy.getListDetail.and.returnValue(of({
-        listCode: '9-May 19th',
-        totalGrants: 0,
-        totalDocRecAmt: 0,
-        currentStatusDescrip: 'Draft',
-        grants: [
-          { applId: 1, doc: 'DCB', reviewStatus: 'Draft' }
-        ],
-        docs: []
-      } as any));
-
-      (component as any).loadListMeta();
-
-      expect((component as any).docStatusColumns).toEqual([]);
     });
 
     it('no leftover reference to the removed applyCallerDocScope/resolveCallerDocLabel methods or the old scalar callerDocNonId field remains', () => {

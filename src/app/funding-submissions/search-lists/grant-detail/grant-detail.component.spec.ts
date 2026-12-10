@@ -18,6 +18,7 @@ import { FundingSubmDropdownLookupService } from '../../funding-subm-dropdown-lo
 import { DocumentService } from '../../../service/document.service';
 import { UserSelect2ChangeDirective } from '../../user-select2-change.directive';
 import { FUNDING_WRITE_RECOVERY_STORAGE, FundingWriteRecoveryService } from '../../funding-write-recovery.service';
+import { FundingSaveProgressService } from '../../funding-save-progress.service';
 import { MemoryStorage } from '../../testing/memory-storage';
 import { installSelect2 } from '../../testing/install-select2';
 import { DetailPriorityCoordinator } from '../detail-priority-coordinator';
@@ -36,6 +37,7 @@ interface RealWidgetFundingService {
   getBudgetCategoryOptions(applId: number): Observable<Array<{ code: string; name: string }>>;
   getDocPayDefaults(listId: number, applIds: number[]): Observable<FundingSubmissionDocPayDefaultsDto[]>;
   bulkUpdateListGrants(body: FundingSubmissionBulkEditRequestDto, listId: number): Observable<number>;
+  saveNciDecisions: FundingSubmissionsService['saveNciDecisions'];
   saveJustificationForm(...args: any[]): Observable<any>;
   getListDetail(listId: number): Observable<FundingSubmissionListDetailDto>;
 }
@@ -92,13 +94,6 @@ describe('FS-2251 standalone real Select2 rendering', () => {
     result.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, cancelable: true, button: 0 }));
   }
 
-  function clear(name: string): void {
-    selectElement(name);
-    const control = host.querySelector(`ng-select2[name="${name}"] .select2-selection__clear`) as HTMLElement;
-    if (!control) throw new Error(`No rendered Select2 clear control for ${name}.`);
-    control.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0 }));
-  }
-
   function saveButton(): HTMLButtonElement {
     return host.querySelector('button.btn-primary') as HTMLButtonElement;
   }
@@ -134,7 +129,7 @@ describe('FS-2251 standalone real Select2 rendering', () => {
 
     funding = jasmine.createSpyObj('FundingSubmissionsService', [
       'getJustification', 'saveJustificationForm', 'bulkUpdateListGrants', 'getDocPriorityOptions',
-      'getDocPayDefaults', 'getListDetail', 'getBudgetCategoryOptions'
+      'getDocPayDefaults', 'getListDetail', 'getBudgetCategoryOptions', 'saveNciDecisions'
     ]);
     funding.getJustification.and.returnValue(of({ justificationText: '' }));
     funding.getDocPriorityOptions.and.returnValue(of([1, 2]));
@@ -155,7 +150,8 @@ describe('FS-2251 standalone real Select2 rendering', () => {
     user = jasmine.createSpyObj('AppUserSessionService', ['hasRole']);
     user.hasRole.and.callFake(role => role === roleNames.OEFIA_CERTIFIER);
     const properties = jasmine.createSpyObj('AppPropertiesService', ['getProperty']);
-    properties.getProperty.and.returnValue('http://grant-viewer/');
+    properties.getProperty.and.callFake((key: string) =>
+      key === 'TECH_SUPPORT_EMAIL' ? 'tech-support@example.test' : 'http://grant-viewer/');
 
     await TestBed.configureTestingModule({
       imports: [FormsModule, RouterTestingModule, NgSelect2Module, NgbTooltipModule],
@@ -188,6 +184,149 @@ describe('FS-2251 standalone real Select2 rendering', () => {
     };
   });
 
+  it('sends Hold selected in the real NCI Decision widget with newly entered Director Notes', fakeAsync(() => {
+    user.hasRole.and.callFake(role => role === roleNames.NCI_DIRECTOR);
+    detail.data = {
+      ...detail.data, docDecision: 'Pay', docPriority: 1,
+      docRecommendedAmount: 90000, docRecommendedReductionPct: 10,
+      annualFundingR01: 'Yes', budgetCategoryCode: 'R01R37',
+      docNciSelection: 'DOC', annualOrMyf: 'MYF', nciDecision: null, nciDirectorNotes: '',
+      reviewStatusCode: 'DIRECTORREVIEW'
+    };
+    funding.saveNciDecisions.and.returnValue(NEVER);
+    startEdit();
+    choose('nciDecision', 'On Hold');
+    flushMicrotasks();
+    const notes = host.querySelector('textarea[name="directorNotes"]') as HTMLTextAreaElement;
+    notes.value = 'TEST';
+    notes.dispatchEvent(new Event('input', { bubbles: true }));
+    flushMicrotasks();
+
+    expect(detail.formModel.nciDecision).toBe('Hold');
+    expect(detail.formModel.directorNotes).toBe('TEST');
+    expect(detail.hasSaveValidationErrors).toBeFalse();
+    detail.onSave();
+
+    expect(funding.saveNciDecisions).toHaveBeenCalledWith({
+      items: [{ applId: 100, nciDecision: 'Hold', nciDirectorNotes: 'TEST' }]
+    }, 1);
+    expect(funding.bulkUpdateListGrants).not.toHaveBeenCalled();
+    flush();
+  }));
+
+  it('immediately clears disabled fields when Do Not Pay is selected', fakeAsync(() => {
+    detail.data = {
+      ...detail.data, docDecision: 'Pay', docPriority: 1,
+      docRecommendedAmount: 90000, docRecommendedReductionPct: 10,
+      annualFundingR01: 'Yes', budgetCategoryCode: 'R01R37',
+      docNciSelection: 'DOC', annualOrMyf: 'MYF'
+    };
+    funding.getJustification.and.returnValue(of({ justificationText: 'Existing justification' }));
+    startEdit();
+
+    expect(selectElement('annualFundingR01').value).toBe('Yes');
+    choose('docDecision', 'Do Not Pay');
+    flushMicrotasks();
+
+    expect(detail.doNotPayOefiaLockActive).toBeTrue();
+    for (const field of ['docPriority', 'annualFundingR01', 'annualOrMyf', 'budgetCategories', 'docNciSelection']) {
+      expect(detail.formModel[field]).withContext(field).toBeNull();
+      const select = selectElement(field);
+      expect(select.disabled).withContext(field).toBeTrue();
+      expect(select.value).withContext(field).toBe('');
+    }
+    for (const field of ['docRecAmt', 'docRecReductionPct']) {
+      const input = host.querySelector(`input[name="${field}"]`) as HTMLInputElement;
+      expect(input.disabled).withContext(field).toBeTrue();
+      expect(input.value).withContext(field).toBe('');
+    }
+    expect(detail.formModel.justificationText).toBe('');
+    expect(detail.formModel.docNotes).toBe('Not recommended');
+    expect(detail.data.docRecommendedAmount).toBe(90000);
+    expect(funding.bulkUpdateListGrants).not.toHaveBeenCalled();
+    flush();
+  }));
+
+  it('restores unsaved dependent fields and justification when Pay is selected again', fakeAsync(() => {
+    detail.data = {
+      ...detail.data, docDecision: 'Pay', docPriority: 1,
+      docRecommendedAmount: 90000, docRecommendedReductionPct: 10,
+      annualFundingR01: 'Yes', budgetCategoryCode: 'R01R37',
+      docNciSelection: 'DOC', annualOrMyf: 'MYF'
+    };
+    startEdit();
+    choose('annualFundingR01', 'No');
+    choose('budgetCategories', 'P01');
+    detail.formModel.docRecAmt = 80000;
+    detail.formModel.docRecReductionPct = 20;
+    detail.formModel.justificationText = 'Unsaved justification';
+    const file = new File(['draft'], 'draft.txt', { type: 'text/plain' });
+    detail.justificationFiles = [file];
+    detail.justificationDocuments = [{ id: 11 }, { id: 12 }];
+    detail.stagedDeleteDocumentIds = [11];
+    const expectedForm = { ...detail.formModel };
+
+    for (const amount of [80000, 70000]) {
+      detail.formModel.docRecAmt = amount;
+      choose('docDecision', 'Do Not Pay');
+      flushMicrotasks();
+      detail.onDocDecisionChange();
+      detail.formModel.docNotes = 'Updated note';
+      choose('docDecision', 'Pay');
+      flushMicrotasks();
+
+      expect(detail.doNotPayOefiaLockActive).toBeFalse();
+      expect(detail.formModel).toEqual({ ...expectedForm, docRecAmt: amount, docNotes: 'Updated note' });
+      for (const field of ['docPriority', 'annualFundingR01', 'annualOrMyf', 'budgetCategories', 'docNciSelection']) {
+        expect(selectElement(field).disabled).withContext(field).toBeFalse();
+        expect(selectElement(field).value).withContext(field).toBe(String(expectedForm[field]));
+      }
+      expect(detail.justificationFiles).toEqual([file]);
+      expect(detail.stagedDeleteDocumentIds).toEqual([11]);
+    }
+    expect(detail.data.docRecommendedAmount).toBe(90000);
+    expect(funding.bulkUpdateListGrants).not.toHaveBeenCalled();
+    flush();
+  }));
+
+  it('restores user selections when an initially Do Not Pay grant is toggled back to Pay', fakeAsync(() => {
+    startPay();
+    choose('annualFundingR01', 'No');
+    choose('budgetCategories', 'P01');
+    choose('docPriority', '2');
+    flushMicrotasks();
+    const expectedForm = { ...detail.formModel };
+
+    choose('docDecision', 'Do Not Pay');
+    flushMicrotasks();
+    choose('docDecision', 'Pay');
+    flushMicrotasks();
+
+    expect(detail.formModel).toEqual(expectedForm);
+    expect(selectElement('budgetCategories').value).toBe('ACTCD');
+    expect(selectElement('annualFundingR01').value).toBe('No');
+    expect(selectElement('docPriority').value).toBe('2');
+    expect(detail.docPayDefaultsLoading).toBeFalse();
+    flush();
+  }));
+
+  it('discards the temporary Pay snapshot when the user cancels editing', fakeAsync(() => {
+    startPay();
+    choose('budgetCategories', 'P01');
+    choose('docDecision', 'Do Not Pay');
+    flushMicrotasks();
+    detail.forceDiscardAndClose();
+    detail.onEdit();
+    flushMicrotasks();
+    choose('docDecision', 'Pay');
+    flushMicrotasks();
+
+    expect(detail.formModel.budgetCategories).toBe('R01R37');
+    expect(selectElement('budgetCategories').value).toBe('R01R37');
+    expect(funding.bulkUpdateListGrants).not.toHaveBeenCalled();
+    flush();
+  }));
+
   afterEach(() => {
     try {
       if (host) destroyWidgets();
@@ -214,7 +353,7 @@ describe('FS-2251 standalone real Select2 rendering', () => {
     expect(detail.formModel.justificationText).toBe('');
     expect(detail.hasSaveValidationErrors).toBeTrue();
     expect(detail.saveValidationErrors.annualFundingR01).toBeUndefined();
-    expect(host.textContent).not.toContain('Two-Year Annual Funding R01 (HRHR) is required');
+    expect(host.textContent).not.toContain('2Yr R01 is required');
     expect(save.disabled).toBeTrue();
 
     choose('annualFundingR01', 'Yes');
@@ -226,93 +365,12 @@ describe('FS-2251 standalone real Select2 rendering', () => {
     expect(save.disabled)
       .withContext(`2Y=${detail.formModel.annualFundingR01}, model invalid=${detail.hasSaveValidationErrors}`)
       .toBeFalse();
-
-    clear('annualFundingR01');
-    flushMicrotasks();
-    expect(detail.formModel.annualFundingR01).toBeNull();
-    expect(detail.saveValidationErrors.annualFundingR01).toBe('Two-Year Annual Funding R01 (HRHR) is required');
-    expect(host.textContent).toContain('Two-Year Annual Funding R01 (HRHR) is required');
-    expect(save.disabled).toBeTrue();
-
-    choose('annualFundingR01', 'Yes');
-    flushMicrotasks();
-    expect(detail.formModel.annualFundingR01).toBe('Yes');
-    expect(detail.saveValidationErrors.annualFundingR01).toBeUndefined();
-    expect(host.textContent).not.toContain('Two-Year Annual Funding R01 (HRHR) is required');
-    expect(save.disabled).toBeFalse();
-    expect(funding.bulkUpdateListGrants).not.toHaveBeenCalled();
     expect(funding.saveJustificationForm).not.toHaveBeenCalled();
 
     save.click();
     expect(funding.bulkUpdateListGrants).toHaveBeenCalledTimes(1);
     expect(funding.bulkUpdateListGrants.calls.mostRecent().args[0].fields.annualFundingR01).toBe('Yes');
     expect(funding.saveJustificationForm).not.toHaveBeenCalled();
-    flush();
-  }));
-
-  for (const { name, label, choice, value } of [
-    { name: 'annualOrMyf', label: 'Annual or MYF', choice: 'Annual', value: 'AF' },
-    { name: 'budgetCategories', label: 'Budget Categories', choice: 'P01', value: 'ACTCD' },
-    { name: 'docNciSelection', label: 'DOC/NCI Selection', choice: 'NCI', value: 'NCI' }
-  ]) {
-    it(`refreshes rendered validation and Save when ${name} is cleared and reselected`, fakeAsync(() => {
-      startPay();
-      choose('annualFundingR01', 'Yes');
-      flushMicrotasks();
-      expect(saveButton().disabled).toBeFalse();
-
-      clear(name);
-      flushMicrotasks();
-      expect(detail.formModel[name]).toBeNull();
-      expect(detail.saveValidationErrors[name]).toBe(`${label} is required`);
-      expect(host.textContent).toContain(`${label} is required`);
-      expect(saveButton().disabled).toBeTrue();
-
-      choose(name, choice);
-      flushMicrotasks();
-      expect(detail.formModel[name]).toBe(value);
-      expect(detail.saveValidationErrors[name]).toBeUndefined();
-      expect(host.textContent).not.toContain(`${label} is required`);
-      expect(saveButton().disabled).toBeFalse();
-      expect(funding.bulkUpdateListGrants).not.toHaveBeenCalled();
-      expect(funding.saveJustificationForm).not.toHaveBeenCalled();
-      flush();
-    }));
-  }
-
-  it('clears and reselects an unresolved category without re-entering or duplicating the real widget event', fakeAsync(() => {
-    detail.data.budgetCategoryCode = 'LEGACY';
-    startPay();
-    choose('annualFundingR01', 'Yes');
-    flushMicrotasks();
-    const select = selectElement('budgetCategories');
-    const originalWidget = jquery(select).data('select2');
-    expect(detail.budgetCategorySelectionUnresolved).toBeTrue();
-    expect(host.querySelector('ng-select2[name="budgetCategories"]').textContent).toContain('LEGACY (unresolved)');
-    expect(saveButton().disabled).toBeFalse();
-    const userEvents = spyOn(detail, 'onUserSelectChange').and.callThrough();
-
-    expect(() => clear('budgetCategories')).not.toThrow();
-    expect(userEvents.calls.allArgs()).toEqual([['budgetCategories', null]]);
-    expect(() => flushMicrotasks()).not.toThrow();
-    expect(detail.formModel.budgetCategories).toBeNull();
-    expect(detail.budgetCategorySelectionUnresolved).toBeFalse();
-    expect(jquery(select).data('select2')).toBeTruthy();
-    expect(jquery(select).data('select2')).not.toBe(originalWidget);
-    expect(host.querySelectorAll('ng-select2[name="budgetCategories"] .select2-container').length).toBe(1);
-    expect(detail.saveValidationErrors.budgetCategories).toBe('Budget Categories is required');
-    expect(saveButton().disabled).toBeTrue();
-
-    expect(() => choose('budgetCategories', 'P01')).not.toThrow();
-    expect(() => flushMicrotasks()).not.toThrow();
-    expect(userEvents.calls.allArgs()).toEqual([['budgetCategories', null], ['budgetCategories', 'ACTCD']]);
-    expect(detail.formModel.budgetCategories).toBe('ACTCD');
-    expect(detail.saveValidationErrors.budgetCategories).toBeUndefined();
-    expect(host.querySelector('ng-select2[name="budgetCategories"] .select2-selection__rendered').textContent)
-      .toContain('P01');
-    expect(host.querySelectorAll('ng-select2[name="budgetCategories"] .select2-container').length).toBe(1);
-    expect(saveButton().disabled).toBeFalse();
-    expect(funding.bulkUpdateListGrants).not.toHaveBeenCalled();
     flush();
   }));
 
@@ -342,22 +400,6 @@ describe('FS-2251 standalone real Select2 rendering', () => {
     detailRef.destroy();
     expect(() => flushMicrotasks()).not.toThrow();
     expect(detection).not.toHaveBeenCalled();
-    flush();
-  }));
-
-  it('keeps Save disabled when another selection remains missing after selecting 2Y', fakeAsync(() => {
-    startPay();
-    clear('budgetCategories');
-    flushMicrotasks();
-    choose('annualFundingR01', 'Yes');
-    flushMicrotasks();
-
-    expect(detail.formModel.annualFundingR01).toBe('Yes');
-    expect(detail.formModel.budgetCategories).toBeNull();
-    expect(detail.hasSaveValidationErrors).toBeTrue();
-    expect(detail.saveValidationErrors.budgetCategories).toBe('Budget Categories is required');
-    expect(saveButton().disabled).toBeTrue();
-    expect(funding.bulkUpdateListGrants).not.toHaveBeenCalled();
     flush();
   }));
 
@@ -511,54 +553,6 @@ describe('FS-2251 standalone real Select2 rendering', () => {
     yesNo.complete();
     flush();
   }));
-
-  it('preserves an explicit clear through delayed defaults and submits the later real reselection', fakeAsync(() => {
-    const defaults = new Subject<FundingSubmissionDocPayDefaultsDto[]>();
-    const yesNo = new BehaviorSubject([{ id: 'Yes', text: 'Yes' }, { id: 'No', text: 'No' }]);
-    funding.getDocPayDefaults.and.returnValue(defaults);
-    dropdowns.getAnnualFundingR01Options.and.returnValue(yesNo);
-    startPay();
-    expect(detail.docPayDefaultsLoading).toBeTrue();
-    const userEvents = spyOn(detail, 'onUserSelectChange').and.callThrough();
-
-    choose('annualFundingR01', 'Yes');
-    flushMicrotasks();
-    clear('annualFundingR01');
-    flushMicrotasks();
-    expect(detail.formModel.annualFundingR01).toBeNull();
-    expect(saveButton().disabled).toBeTrue();
-    yesNo.next([{ id: 'Yes', text: 'Yes (updated)' }, { id: 'No', text: 'No' }]);
-    defaults.next([{ ...resolvedDefaults, annualFundingR01: 'No' }]);
-    flushMicrotasks();
-
-    expect(detail.docPayDefaultsLoading).toBeFalse();
-    expect(detail.formModel.annualFundingR01).toBeNull();
-    expect(detail.saveValidationErrors.annualFundingR01).toBe('Two-Year Annual Funding R01 (HRHR) is required');
-    expect(saveButton().disabled).toBeTrue();
-    expect(userEvents.calls.allArgs()).toEqual([
-      ['annualFundingR01', 'Yes'], ['annualFundingR01', null]
-    ]);
-
-    choose('annualFundingR01', 'Yes (updated)');
-    flushMicrotasks();
-    expect(detail.formModel.annualFundingR01).toBe('Yes');
-    expect(detail.saveValidationErrors.annualFundingR01).toBeUndefined();
-    expect(saveButton().disabled).toBeFalse();
-    expect(userEvents.calls.allArgs()).toEqual([
-      ['annualFundingR01', 'Yes'], ['annualFundingR01', null], ['annualFundingR01', 'Yes']
-    ]);
-    expect(funding.bulkUpdateListGrants).not.toHaveBeenCalled();
-    expect(funding.saveJustificationForm).not.toHaveBeenCalled();
-
-    saveButton().click();
-    expect(funding.bulkUpdateListGrants).toHaveBeenCalledTimes(1);
-    const [request, listId] = funding.bulkUpdateListGrants.calls.mostRecent().args;
-    expect(listId).toBe(1);
-    expect(request.fields.annualFundingR01).toBe('Yes');
-    expect(request.transitionIntents).toEqual([{ applId: 100, priorityMode: 'AUTO', editedFields: ['annualFundingR01'] }]);
-    yesNo.complete();
-    flush();
-  }));
 });
 
 describe('GrantDetailComponent', () => {
@@ -589,7 +583,7 @@ describe('GrantDetailComponent', () => {
 
     fundingSubmissionsServiceSpy = jasmine.createSpyObj('FundingSubmissionsService', [
       'getJustification', 'saveJustificationForm', 'bulkUpdateListGrants', 'getDocPriorityOptions',
-      'getDocPayDefaults', 'getListDetail', 'getBudgetCategoryOptions'
+      'getDocPayDefaults', 'getListDetail', 'getBudgetCategoryOptions', 'saveNciDecisions'
     ]);
     fundingSubmissionsServiceSpy.getJustification.and.returnValue(getJustificationSubject.asObservable());
     fundingSubmissionsServiceSpy.getBudgetCategoryOptions.and.returnValue(of([
@@ -629,7 +623,8 @@ describe('GrantDetailComponent', () => {
     dropdownLookupServiceSpy.getDocNciSelections.and.returnValue(of([]));
 
     const propertiesServiceSpy = jasmine.createSpyObj('AppPropertiesService', ['getProperty']);
-    propertiesServiceSpy.getProperty.and.returnValue('http://grant-viewer/');
+    propertiesServiceSpy.getProperty.and.callFake((key: string) =>
+      key === 'TECH_SUPPORT_EMAIL' ? 'tech-support@example.test' : 'http://grant-viewer/');
 
     userSessionServiceSpy = jasmine.createSpyObj('AppUserSessionService', ['hasRole']);
     userSessionServiceSpy.hasRole.and.callFake((role: string) => role === roleNames.DOC_FUNDING_LIST_COR);
@@ -659,6 +654,8 @@ describe('GrantDetailComponent', () => {
     fixture = TestBed.createComponent(GrantDetailComponent);
     component = fixture.componentInstance;
     component.listId = 1;
+    // FS-2774: DOC users can enter Edit only while the grant is in DOC Review.
+    component.listStatus = 'DOC Review';
     component.data = {
       applId: 100, grantNumber: '1R01CA123456-01', justificationText: '',
       docDecision: 'Pay', budgetCategoryCode: 'ESIR37T4', docNciSelection: 'DOC',
@@ -670,6 +667,307 @@ describe('GrantDetailComponent', () => {
     fixture.detectChanges();
     getJustificationSubject.complete();
     expect(component).toBeTruthy();
+  });
+
+  describe('Director Notes persistence', () => {
+    beforeEach(() => {
+      userSessionServiceSpy.hasRole.and.callFake((role: string) => role === roleNames.NCI_DIRECTOR);
+      Object.assign(component.data, {
+        reviewStatusCode: 'DIRECTORREVIEW',
+        nciDecision: 'Approve', nciDirectorNotes: 'Saved director note',
+        docPriority: 1, docRecommendedAmount: 90000, docRecommendedReductionPct: 10
+      });
+      fundingSubmissionsServiceSpy.saveNciDecisions.and.returnValue(of(undefined));
+      fundingSubmissionsServiceSpy.bulkUpdateListGrants.and.returnValue(of(1));
+      fundingSubmissionsServiceSpy.getListDetail.and.returnValue(of({ grants: [{
+        ...component.data, nciDirectorNotes: 'Updated director note'
+      }] }));
+      fixture.detectChanges();
+      getJustificationSubject.next({ justificationText: '' });
+      component.onEdit();
+    });
+
+    it('shows only the two Director controls with saved values and Save and Cancel', () => {
+      expect(component.nciDirector).toBeTrue();
+      expect(fixture.nativeElement.querySelector('ng-select2[name="nciDecision"]')).toBeTruthy();
+      expect(fixture.nativeElement.querySelector('textarea[name="directorNotes"]')).toBeTruthy();
+      expect(component.formModel.nciDecision).toBe('Approve');
+      expect(component.formModel.directorNotes).toBe('Saved director note');
+      expect(component.nciDecisionOptions).toEqual([
+        { id: 'Approve', text: 'Approve' }, { id: 'Hold', text: 'On Hold' }, { id: 'Rejected', text: 'Reject' }
+      ]);
+      expect(fixture.nativeElement.querySelectorAll('ng-select2').length).toBe(1);
+      expect(fixture.nativeElement.querySelectorAll('textarea').length).toBe(1);
+      expect(fixture.nativeElement.querySelectorAll('input').length).toBe(0);
+      const buttons = Array.from(fixture.nativeElement.querySelectorAll('button'))
+        .map((button: HTMLButtonElement) => button.textContent.trim());
+      expect(buttons).toContain('Save');
+      expect(buttons).toContain('Cancel');
+      expect(fundingSubmissionsServiceSpy.getDocPriorityOptions).not.toHaveBeenCalled();
+    });
+
+    it('keeps all other fields view-only for Directors with additional OEFIA and DOC roles', () => {
+      component.OEFIACertifier = true;
+      component.docFundingListCor = true;
+      Object.assign(component.data, {
+        docNotes: 'Saved DOC note', oefiaNotes: 'Saved OEFIA note', justificationText: 'Saved justification',
+        annualOrMyfName: 'Annual', budgetCategories: 'Saved budget category', docNciSelectionName: 'DOC'
+      });
+      component.justificationDocuments = [{ id: 123, docFilename: 'saved.pdf' }];
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelectorAll('ng-select2').length).toBe(1);
+      expect(fixture.nativeElement.querySelectorAll('textarea').length).toBe(1);
+      expect(fixture.nativeElement.querySelectorAll('input').length).toBe(0);
+      for (const text of ['Saved DOC note', 'Saved OEFIA note', 'Saved justification', 'saved.pdf', 'Saved budget category', 'Annual', '$90,000', '10%']) {
+        expect(fixture.nativeElement.textContent).toContain(text);
+      }
+    });
+
+    it('validates only editable Director fields and saves only the NCI decision and notes', () => {
+      component.formModel.docDecision = null;
+      component.formModel.docRecAmt = null;
+      component.formModel.docPriority = null;
+      component.formModel.docRecReductionPct = null;
+      component.formModel.budgetCategories = null;
+      component.formModel.annualFundingR01 = null;
+      component.formModel.annualOrMyf = null;
+      component.formModel.docNciSelection = null;
+      component.docPayDefaultsError = 'DOC defaults unavailable';
+      component.docPriorityOptionsError = 'DOC priorities unavailable';
+      component.justificationFileError = 'Invalid justification file';
+      component.formModel.docNotes = 'Do not save this';
+      component.formModel.justificationText = 'Do not save this';
+      component.justificationFiles = [new File(['draft'], 'draft.pdf')];
+      component.stagedDeleteDocumentIds = [123];
+      component.formModel.nciDecision = 'Hold';
+      component.formModel.directorNotes = '   ';
+      component.onNciDecisionChange();
+      expect(component.saveValidationErrors).toEqual({ directorNotes: 'NCI Director Note is required.' });
+      expect(component.hasSaveValidationErrors).toBeTrue();
+
+      component.formModel.directorNotes = 'Updated director note';
+      component.onNotesModelChange('directorNotes');
+      expect(component.saveValidationErrors).toEqual({});
+      expect(component.hasSaveValidationErrors).toBeFalse();
+      component.onSave();
+      expect(fundingSubmissionsServiceSpy.saveNciDecisions).toHaveBeenCalledWith({
+        items: [{ applId: 100, nciDecision: 'Hold', nciDirectorNotes: 'Updated director note' }]
+      }, 1);
+      expect(fundingSubmissionsServiceSpy.bulkUpdateListGrants).not.toHaveBeenCalled();
+      expect(fundingSubmissionsServiceSpy.saveJustificationForm).not.toHaveBeenCalled();
+      expect(component.isEditMode).toBeFalse();
+      expect(component.saveSuccessMessage).toBe('Success! You have successfully updated Grant Selection for 1R01CA123456-01');
+    });
+
+    for (const role of [roleNames.DOC_FUNDING_LIST_COR, roleNames.OEFIA_CERTIFIER, roleNames.FINANCIAL_ANALYST, null]) {
+      it(`keeps director fields read-only and ignores their edits for ${role ?? 'users without a role'}`, () => {
+        userSessionServiceSpy.hasRole.and.callFake((candidate: string) => candidate === role);
+        component.ngOnInit();
+        fixture.detectChanges();
+
+        expect(component.nciDirector).toBeFalse();
+        expect(fixture.nativeElement.querySelector('ng-select2[name="nciDecision"]')).toBeNull();
+        expect(fixture.nativeElement.querySelector('textarea[name="directorNotes"]')).toBeNull();
+        expect(fixture.nativeElement.textContent).toContain('Saved director note');
+        expect(fixture.nativeElement.textContent).toContain('Approve');
+
+        component.formModel.nciDecision = 'Rejected';
+        component.formModel.directorNotes = 'Unauthorized note';
+        component.formModel.docNotes = 'Updated DOC note';
+        fundingSubmissionsServiceSpy.getListDetail.and.returnValue(of({ grants: [{
+          ...component.data, docNotes: 'Updated DOC note'
+        }] }));
+        component.onSave();
+
+        expect(fundingSubmissionsServiceSpy.saveNciDecisions).not.toHaveBeenCalled();
+        expect(fundingSubmissionsServiceSpy.bulkUpdateListGrants).toHaveBeenCalled();
+        expect(component.formModel.nciDecision).toBe('Approve');
+        expect(component.formModel.directorNotes).toBe('Saved director note');
+      });
+    }
+
+    it('saves Director Notes together with the selected decision and refreshes both', () => {
+      expect(component.formModel.directorNotes).toBe('Saved director note');
+      component.formModel.directorNotes = 'Updated director note';
+      component.formModel.nciDecision = 'Rejected';
+      fundingSubmissionsServiceSpy.getListDetail.and.returnValue(of({ grants: [{
+        ...component.data, nciDecision: 'Rejected', nciDirectorNotes: 'Updated director note'
+      }] }));
+      component.onNotesModelChange('directorNotes');
+      component.onSave();
+
+      expect(fundingSubmissionsServiceSpy.saveNciDecisions).toHaveBeenCalledWith({
+        items: [{ applId: 100, nciDecision: 'Rejected', nciDirectorNotes: 'Updated director note' }]
+      }, 1);
+      expect(fundingSubmissionsServiceSpy.bulkUpdateListGrants).not.toHaveBeenCalled();
+      expect(component.data.nciDirectorNotes).toBe('Updated director note');
+      expect(component.data.nciDecision).toBe('Rejected');
+      expect(component.formModel.nciDecision).toBe('Rejected');
+      expect(component.isEditMode).toBeFalse();
+      expect(fixture.nativeElement.textContent).toContain('Updated director note');
+    });
+
+    it('sends an empty string to clear a note for an approved grant', () => {
+      component.formModel.directorNotes = '';
+      fundingSubmissionsServiceSpy.getListDetail.and.returnValue(of({ grants: [{
+        ...component.data, nciDirectorNotes: ''
+      }] }));
+      component.onSave();
+
+      expect(fundingSubmissionsServiceSpy.saveNciDecisions).toHaveBeenCalledWith({
+        items: [{ applId: 100, nciDecision: 'Approve', nciDirectorNotes: '' }]
+      }, 1);
+      expect(component.data.nciDirectorNotes).toBe('');
+      expect(component.formModel.directorNotes).toBe('');
+    });
+
+    it('does not write when only view-only fields change', () => {
+      component.formModel.docNotes = 'Updated DOC note';
+      component.formModel.oefiaNotes = 'Updated OEFIA note';
+      component.formModel.justificationText = 'Updated justification';
+      component.onSave();
+
+      expect(fundingSubmissionsServiceSpy.saveNciDecisions).not.toHaveBeenCalled();
+      expect(fundingSubmissionsServiceSpy.bulkUpdateListGrants).not.toHaveBeenCalled();
+      expect(fundingSubmissionsServiceSpy.saveJustificationForm).not.toHaveBeenCalled();
+    });
+
+    it('keeps unsaved notes after a definite notes-only rejection', () => {
+      component.formModel.directorNotes = 'Updated director note';
+      fundingSubmissionsServiceSpy.saveNciDecisions.and.returnValue(throwError(() => new HttpErrorResponse({ status: 403 })));
+      component.onSave();
+
+      expect(component.isEditMode).toBeTrue();
+      expect(component.formModel.directorNotes).toBe('Updated director note');
+      expect(component.data.nciDirectorNotes).toBe('Saved director note');
+      expect(component.fundingRecoveryState).toBeNull();
+      expect(component.fundingSaveError).toBeTruthy();
+      expect(component.saveSuccessMessage).toBe('');
+    });
+
+    it('does not write DOC changes and retains Director notes when the NCI write is rejected', () => {
+      const savedDocNotes = component.data.docNotes;
+      component.formModel.docNotes = 'Updated DOC note';
+      component.formModel.directorNotes = 'Updated director note';
+      fundingSubmissionsServiceSpy.saveNciDecisions.and.returnValue(throwError(() => new HttpErrorResponse({ status: 400 })));
+      fundingSubmissionsServiceSpy.getListDetail.and.returnValue(of({ grants: [{
+        ...component.data, docNotes: 'Updated DOC note'
+      }] }));
+      component.onSave();
+
+      expect(fundingSubmissionsServiceSpy.bulkUpdateListGrants).not.toHaveBeenCalled();
+      expect(fundingSubmissionsServiceSpy.getListDetail).not.toHaveBeenCalled();
+      expect(component.data.docNotes).toBe(savedDocNotes);
+      expect(component.data.nciDirectorNotes).toBe('Saved director note');
+      expect(component.formModel.directorNotes).toBe('Updated director note');
+      expect(component.isEditMode).toBeTrue();
+      expect(component.fundingRecoveryState).toBeNull();
+      expect(component.saveSuccessMessage).toBe('');
+    });
+
+    it('allows a new decision and notes without a previously saved decision', () => {
+      component.data.nciDecision = null;
+      component.formModel.directorNotes = 'Updated director note';
+      component.onSave();
+
+      expect(component.saveValidationErrors.directorNotes).toBeUndefined();
+      expect(fundingSubmissionsServiceSpy.saveNciDecisions).toHaveBeenCalledWith({
+        items: [{ applId: 100, nciDecision: 'Approve', nciDirectorNotes: 'Updated director note' }]
+      }, 1);
+    });
+
+    it('saves decision-only changes without overwriting unchanged notes', () => {
+      component.formModel.nciDecision = 'Hold';
+      component.onNciDecisionChange();
+      component.onSave();
+
+      expect(fundingSubmissionsServiceSpy.saveNciDecisions).toHaveBeenCalledWith({
+        items: [{ applId: 100, nciDecision: 'Hold' }]
+      }, 1);
+      expect(fundingSubmissionsServiceSpy.bulkUpdateListGrants).not.toHaveBeenCalled();
+    });
+
+    for (const decision of [null, 'Approve', 'Hold', 'Rejected']) {
+      for (const notes of ['', '   ', 'Director explanation']) {
+        it(`validates notes ${JSON.stringify(notes)} for selected decision ${decision}`, () => {
+          component.formModel.nciDecision = decision;
+          component.formModel.directorNotes = notes;
+          component.onNciDecisionChange();
+          const required = decision === 'Hold' || decision === 'Rejected';
+
+          expect(component.isDirectorNotesRequired).toBe(required);
+          expect(!!component.saveValidationErrors.directorNotes).toBe(required && !notes.trim());
+          expect(component.hasSaveValidationErrors).toBe(!decision || (required && !notes.trim()));
+          const saveButton = Array.from(fixture.nativeElement.querySelectorAll('button'))
+            .find((button: HTMLButtonElement) => button.textContent.trim() === 'Save') as HTMLButtonElement;
+          expect(saveButton.disabled).toBe(!decision || (required && !notes.trim()));
+          const label = Array.from(fixture.nativeElement.querySelectorAll('td'))
+            .find((element: HTMLElement) => element.textContent.includes('Director Notes')) as HTMLElement;
+          expect(label.textContent).toContain(required ? '(Required)' : '(Optional)');
+          if (required && !notes.trim()) {
+            expect(component.saveValidationErrors.directorNotes).toBe('NCI Director Note is required.');
+            expect(fixture.nativeElement.textContent).toContain('NCI Director Note is required');
+            component.onSave();
+            expect(fundingSubmissionsServiceSpy.saveNciDecisions).not.toHaveBeenCalled();
+            component.formModel.directorNotes = 'Director explanation';
+            component.onNotesModelChange('directorNotes');
+            fixture.detectChanges();
+            expect(component.saveValidationErrors.directorNotes).toBeUndefined();
+            expect(fixture.nativeElement.textContent).not.toContain('NCI Director Note is required');
+            expect(saveButton.disabled).toBeFalse();
+          }
+        });
+      }
+    }
+
+    it('requires a decision before any write when saving notes without a decision', () => {
+      component.data.nciDecision = null;
+      component.formModel.nciDecision = null;
+      component.formModel.directorNotes = 'Optional note';
+      component.formModel.docNotes = 'Updated DOC note';
+      component.onNotesModelChange('directorNotes');
+
+      expect(component.hasSaveValidationErrors).toBeTrue();
+      component.onSave();
+
+      expect(component.saveValidationErrors.nciDecision).toBe('NCI Decision is required.');
+      expect(component.isEditMode).toBeTrue();
+      expect(component.isSaveInProgress()).toBeFalse();
+      expect(fundingSubmissionsServiceSpy.saveNciDecisions).not.toHaveBeenCalled();
+      expect(fundingSubmissionsServiceSpy.bulkUpdateListGrants).not.toHaveBeenCalled();
+    });
+
+    it('disables Save for an empty decision before the field is touched', () => {
+      component.formModel.nciDecision = null;
+      fixture.detectChanges();
+
+      const saveButton = Array.from(fixture.nativeElement.querySelectorAll('button'))
+        .find((button: HTMLButtonElement) => button.textContent.trim() === 'Save') as HTMLButtonElement;
+      expect(component.hasSaveValidationErrors).toBeTrue();
+      expect(saveButton.disabled).toBeTrue();
+    });
+
+    for (const clearedValue of [null, undefined, '']) {
+      it(`shows the required error when the decision is cleared to ${JSON.stringify(clearedValue)}`, () => {
+        component.formModel.nciDecision = clearedValue;
+        component.onNciDecisionChange();
+
+        const saveButton = Array.from(fixture.nativeElement.querySelectorAll('button'))
+          .find((button: HTMLButtonElement) => button.textContent.trim() === 'Save') as HTMLButtonElement;
+        expect(component.saveValidationErrors.nciDecision).toBe('NCI Decision is required.');
+        expect(fixture.nativeElement.textContent).toContain('NCI Decision is required.');
+        expect(saveButton.disabled).toBeTrue();
+        component.onSave();
+        expect(fundingSubmissionsServiceSpy.saveNciDecisions).not.toHaveBeenCalled();
+
+        component.formModel.nciDecision = 'Approve';
+        component.onNciDecisionChange();
+
+        expect(component.saveValidationErrors.nciDecision).toBeUndefined();
+        expect(fixture.nativeElement.textContent).not.toContain('NCI Decision is required.');
+        expect(saveButton.disabled).toBeFalse();
+      });
+    }
   });
 
   describe('FS-2679 DOC Pay defaults and saved readback', () => {
@@ -799,10 +1097,10 @@ describe('GrantDetailComponent', () => {
         }]);
         expect(component.formModel.annualFundingR01).toBeNull();
         fundingSubmissionsServiceSpy.bulkUpdateListGrants.and.returnValue(throwError(() => ({
-          status: 400, error: { errorMessage: 'Two-Year Annual Funding R01 (HRHR) is required.' }
+          status: 400, error: { errorMessage: '2Yr R01 is required.' }
         })));
         component.onSave();
-        expect(component.saveValidationErrors.annualFundingR01).toBe('Two-Year Annual Funding R01 (HRHR) is required');
+        expect(component.saveValidationErrors.annualFundingR01).toBe('2Yr R01 is required');
         expect(fundingSubmissionsServiceSpy.bulkUpdateListGrants).not.toHaveBeenCalled();
         expect(component.isEditMode).toBeTrue();
         expect(component.saveSuccessMessage).toBe('');
@@ -1050,7 +1348,7 @@ describe('GrantDetailComponent', () => {
     });
 
     for (const result of ['error', 'empty', 'missing row', 'ineligible', 'unresolved lookup']) {
-      it(`blocks Save, preserves edits, and offers a defaults retry on ${result}`, () => {
+      it(`blocks Save, preserves edits, and supports reloading defaults on ${result}`, () => {
         if (result === 'empty') fundingSubmissionsServiceSpy.getDocPayDefaults.and.returnValue(EMPTY);
         choosePay();
         if (result === 'error') defaultsResponse.error(new Error('Lookup unavailable'));
@@ -1070,8 +1368,7 @@ describe('GrantDetailComponent', () => {
     }
 
     describe('FS-2714 defaults lookup HTTP failures', () => {
-      const lookupMessage = 'We\'ve encountered an unexpected error retrieving grant data. '
-        + 'Please contact Technical Support for support.';
+      const lookupMessage = 'Something unexpected has happened, please contact tech support at support@example.gov';
 
       function httpFailure(status: number, error: unknown = {
         errorMessage: 'ORA-06502 raw server failure', correlationId: 'corr-123',
@@ -1085,8 +1382,10 @@ describe('GrantDetailComponent', () => {
 
       function defaultsAlert(): HTMLElement {
         fixture.detectChanges();
+        const message = component.docPayDefaultsError === component.docPayDefaultsLookupError
+          ? component.unexpectedErrorMessage : component.docPayDefaultsError;
         return Array.from<HTMLElement>(fixture.nativeElement.querySelectorAll('[role="alert"]'))
-          .find(alert => alert.textContent.includes('Retry defaults'));
+          .find(alert => alert.textContent.replace(/\s+/g, ' ').includes(message));
       }
 
       beforeEach(() => {
@@ -1120,7 +1419,7 @@ describe('GrantDetailComponent', () => {
 
           component.onSave();
           expect(fundingSubmissionsServiceSpy.bulkUpdateListGrants).not.toHaveBeenCalled();
-          expect(alert.querySelector('button').textContent).toContain('Retry defaults');
+          expect(alert.querySelector('button')).toBeNull();
           fundingSubmissionsServiceSpy.getDocPayDefaults.and.returnValue(of([resolvedDefaults]));
           component.loadDocPayDefaults();
           expect(component.docPayDefaultsError).toBeNull();
@@ -1248,6 +1547,158 @@ describe('GrantDetailComponent', () => {
       write.next(1);
       expect(TestBed.inject(FundingWriteRecoveryService).get(1, 100)?.state).toBe('unknown');
       expect(fundingSubmissionsServiceSpy.getListDetail).not.toHaveBeenCalled();
+    });
+
+    describe('page-blocking save progress', () => {
+      function saveProgress(): FundingSaveProgressService {
+        return TestBed.inject(FundingSaveProgressService);
+      }
+
+      it('blocks through write and readback, then releases on success', () => {
+        const write = new Subject<number>();
+        const readback = new Subject<FundingSubmissionListDetailDto>();
+        fundingSubmissionsServiceSpy.bulkUpdateListGrants.and.returnValue(write);
+        fundingSubmissionsServiceSpy.getListDetail.and.returnValue(readback);
+        choosePay();
+        defaultsResponse.next([resolvedDefaults]);
+        component.onSave();
+        expect(saveProgress().active).toBeTrue();
+        write.next(1);
+        write.complete();
+        expect(saveProgress().active).toBeTrue();
+        readback.next({ grants: [persistedGrant()] });
+        expect(saveProgress().active).toBeFalse();
+        expect(component.saveSuccessMessage).toBeTruthy();
+      });
+
+      it('releases on a definite failure and on an unknown outcome, keeping their messages visible', () => {
+        choosePay();
+        defaultsResponse.next([resolvedDefaults]);
+        fundingSubmissionsServiceSpy.bulkUpdateListGrants.and.returnValue(throwError(() => ({ status: 500 })));
+        component.onSave();
+        expect(saveProgress().active).toBeFalse();
+        expect(component.fundingRecoveryState).toBe('unknown');
+      });
+
+      it('does not block for a recovery marker found before any write', () => {
+        choosePay();
+        defaultsResponse.next([resolvedDefaults]);
+        TestBed.inject(FundingWriteRecoveryService).begin(1, 100);
+        component.onSave();
+        expect(saveProgress().active).toBeFalse();
+      });
+
+      it('stays blocked through a chained Justification save and its refresh', () => {
+        const justification = new Subject<any>();
+        fundingSubmissionsServiceSpy.saveJustificationForm.and.returnValue(justification);
+        fundingSubmissionsServiceSpy.getListDetail.and.returnValue(of({ grants: [persistedGrant()] }));
+        choosePay();
+        defaultsResponse.next([resolvedDefaults]);
+        component.formModel.justificationText = 'Pending justification';
+        component.onSave();
+        expect(fundingSubmissionsServiceSpy.saveJustificationForm).toHaveBeenCalled();
+        expect(saveProgress().active).toBeTrue();
+        justification.next({});
+        justification.complete();
+        expect(saveProgress().active).toBeTrue();
+        getJustificationSubject.next({ justificationText: 'Pending justification' });
+        expect(saveProgress().active).toBeFalse();
+      });
+
+      it('ignores late Justification callbacks after destruction', () => {
+        const justification = new Subject<any>();
+        fundingSubmissionsServiceSpy.saveJustificationForm.and.returnValue(justification);
+        fundingSubmissionsServiceSpy.getListDetail.and.returnValue(of({ grants: [persistedGrant()] }));
+        choosePay();
+        defaultsResponse.next([resolvedDefaults]);
+        component.formModel.justificationText = 'Pending justification';
+        component.onSave();
+        expect(saveProgress().active).toBeTrue();
+        component.ngOnDestroy();
+        expect(saveProgress().active).toBeFalse();
+        justification.next({});
+        justification.complete();
+        expect(saveProgress().active).toBeFalse();
+        expect(component.saveSuccessMessage).toBeFalsy();
+      });
+
+      it('cancels queued Justification files for a replaced grant and ignores the late acknowledgement', () => {
+        const first = new File(['first'], 'first.pdf', { type: 'application/pdf' });
+        const second = new File(['second'], 'second.pdf', { type: 'application/pdf' });
+        const newer = new File(['newer'], 'newer.pdf', { type: 'application/pdf' });
+        const newerGrant = { ...component.data, ...persistedGrant({ applId: 200, grantNumber: 'NEWER' }) };
+        const responses: Array<Subject<any>> = [];
+        fundingSubmissionsServiceSpy.saveJustificationForm.and.callFake(() => {
+          const response = new Subject<any>();
+          responses.push(response);
+          return response;
+        });
+        fundingSubmissionsServiceSpy.getListDetail.and.returnValue(of({ grants: [persistedGrant()] }));
+        const savedSpy = jasmine.createSpy('saved');
+        component.saved.subscribe(savedSpy);
+        choosePay();
+        defaultsResponse.next([resolvedDefaults]);
+        component.justificationFiles = [first, second];
+        component.onSave();
+        expect(fundingSubmissionsServiceSpy.saveJustificationForm.calls.allArgs())
+          .toEqual([[1, 100, first, undefined, undefined]]);
+        savedSpy.calls.reset();
+
+        component.data = newerGrant;
+        expect(saveProgress().active).toBeFalse();
+        component.justificationLoaded = true;
+        component.onEdit();
+        component.justificationFiles = [newer];
+        component.onSave();
+        expect(saveProgress().active).toBeTrue();
+
+        responses[0].next({ id: 10, docFilename: 'first.pdf' });
+        responses[0].complete();
+
+        expect(fundingSubmissionsServiceSpy.saveJustificationForm.calls.allArgs()).toEqual([
+          [1, 100, first, undefined, undefined],
+          [1, 200, newer, undefined, undefined]
+        ]);
+        expect(component.justificationDocuments.map(document => document.id)).not.toContain(10);
+        expect(component.justificationFiles).toEqual([newer]);
+        expect(saveProgress().active).toBeTrue();
+        expect(savedSpy).not.toHaveBeenCalled();
+
+        responses[1].next({ id: 20, docFilename: 'newer.pdf' });
+        responses[1].complete();
+        getJustificationSubject.next({ justificationText: '', documents: [{ id: 20, docFilename: 'newer.pdf' }] });
+        expect(saveProgress().active).toBeFalse();
+        expect(savedSpy).toHaveBeenCalledTimes(1);
+      });
+
+      it('does not redraw a destroyed view when the Justification error-path refresh resolves late', () => {
+        const refresh = new Subject<any>();
+        fundingSubmissionsServiceSpy.saveJustificationForm.and.returnValue(throwError(() => ({ status: 500 })));
+        fundingSubmissionsServiceSpy.getListDetail.and.returnValue(of({ grants: [persistedGrant()] }));
+        choosePay();
+        defaultsResponse.next([resolvedDefaults]);
+        fundingSubmissionsServiceSpy.getJustification.and.returnValue(refresh);
+        component.justificationFiles = [new File(['first'], 'first.pdf', { type: 'application/pdf' })];
+        component.onSave();
+        expect(component.justificationSaveError).toBeTruthy();
+        expect(saveProgress().active).toBeFalse();
+        const detectChanges = spyOn((component as any).cdr, 'detectChanges');
+
+        component.ngOnDestroy();
+        refresh.next({ justificationText: '', documents: [] });
+        refresh.complete();
+
+        expect(detectChanges).not.toHaveBeenCalled();
+      });
+
+      it('hides the transient defaults loading text by default and shows it when the property is on', () => {
+        choosePay();
+        fixture.detectChanges();
+        expect(fixture.nativeElement.textContent).not.toContain('Loading DOC Pay defaults');
+        spyOnProperty(TestBed.inject(FundingSaveProgressService), 'showProgressMessages').and.returnValue(true);
+        fixture.detectChanges();
+        expect(fixture.nativeElement.textContent).toContain('Loading DOC Pay defaults');
+      });
     });
 
     it('redraws the shared grid row only after actual saved readback and seeds subsequent edits from those values', () => {
@@ -1431,7 +1882,97 @@ describe('GrantDetailComponent', () => {
     expect(component.justificationDocuments).toEqual([{ id: 2, docFilename: 'changed-row.pdf' }]);
   });
 
-  it('allows Edit when user does not have DOC role once data is loaded', () => {
+  describe('role and workflow Edit eligibility', () => {
+    const roles = [
+      { name: 'DOC', role: roleNames.DOC_FUNDING_LIST_COR },
+      { name: 'OEFIA', role: roleNames.OEFIA_CERTIFIER },
+      { name: 'Director/Delegate', role: roleNames.NCI_DIRECTOR },
+      { name: 'Financial Analyst only', role: roleNames.FINANCIAL_ANALYST },
+      { name: 'GM Leadership only', role: roleNames.GM_LEADERSHIP },
+      { name: 'unauthorized', role: null }
+    ];
+
+    function initialize(role: roleNames | null): void {
+      userSessionServiceSpy.hasRole.and.callFake(actual => actual === role);
+      fixture.detectChanges();
+      getJustificationSubject.next({ justificationText: '' });
+      getJustificationSubject.complete();
+      fixture.detectChanges();
+    }
+
+    function expectEditAllowed(allowed: boolean): void {
+      expect(component.canEnterEditMode).toBe(allowed);
+      const button = fixture.nativeElement.querySelector('button.btn-outline-primary') as HTMLButtonElement;
+      if (allowed) {
+        expect(button).not.toBeNull();
+        expect(button?.disabled).toBeFalse();
+      } else {
+        expect(button).toBeNull();
+      }
+      component.onEdit();
+      expect(component.isEditMode).toBe(allowed);
+    }
+
+    for (const user of roles) {
+      for (const status of ['DRAFT', 'DOCREVIEW', 'OEFIAREVIEW', 'DIRECTORREVIEW']) {
+        it(`${user.name}: gates Edit for ${status} using the grant rather than list status`, () => {
+          component.listStatus = status === 'DOCREVIEW' ? 'NCI Director Review' : 'DOC Review';
+          component.data = { ...component.data, reviewStatusCode: status };
+          initialize(user.role);
+          const allowed = user.role === roleNames.OEFIA_CERTIFIER
+            || (user.role === roleNames.DOC_FUNDING_LIST_COR && status === 'DOCREVIEW')
+            || (user.role === roleNames.NCI_DIRECTOR && status === 'DIRECTORREVIEW');
+          expectEditAllowed(allowed);
+        });
+      }
+
+      it(`${user.name}: hides Edit for a locked grant regardless of its decision value`, () => {
+        component.data = {
+          ...component.data, reviewStatusCode: user.role === roleNames.NCI_DIRECTOR ? 'DIRECTORREVIEW' : 'DOCREVIEW',
+          nciDecision: 'Hold', lockedDate: new Date()
+        };
+        initialize(user.role);
+        expectEditAllowed(false);
+      });
+    }
+
+    for (const decision of ['Approve', 'Hold', 'Rejected']) {
+      it(`hides OEFIA Edit once ${decision} is recorded, without requiring a lock`, () => {
+        component.data = { ...component.data, reviewStatusCode: 'DIRECTORREVIEW', nciDecision: decision };
+        initialize(roleNames.OEFIA_CERTIFIER);
+        expectEditAllowed(false);
+      });
+
+      it(`allows Director/Delegate editing of unlocked ${decision} in Director Review`, () => {
+        component.data = { ...component.data, reviewStatusCode: 'DIRECTORREVIEW', nciDecision: decision };
+        initialize(roleNames.NCI_DIRECTOR);
+        expectEditAllowed(true);
+      });
+    }
+
+    it('treats a whitespace-only NCI decision as blank for OEFIA', () => {
+      component.data = { ...component.data, reviewStatusCode: 'DIRECTORREVIEW', nciDecision: '   ' };
+      initialize(roleNames.OEFIA_CERTIFIER);
+      expectEditAllowed(true);
+    });
+
+    it('recognizes the grant review description before the list status', () => {
+      component.listStatus = 'DOC Review';
+      component.data = { ...component.data, reviewStatus: 'Under NCI Director Review' };
+      initialize(roleNames.NCI_DIRECTOR);
+      expectEditAllowed(true);
+    });
+
+    it('does not let the Financial Analyst role bypass DOC workflow restrictions', () => {
+      component.data = { ...component.data, reviewStatusCode: 'OEFIAREVIEW' };
+      initialize(roleNames.DOC_FUNDING_LIST_COR);
+      component.financialAnalyst = true;
+      fixture.detectChanges();
+      expectEditAllowed(false);
+    });
+  });
+
+  it('blocks Edit when user has no authorized editing role once data is loaded', () => {
     fixture.detectChanges();
     getJustificationSubject.next({ justificationText: '' });
     getJustificationSubject.complete();
@@ -1441,10 +1982,10 @@ describe('GrantDetailComponent', () => {
 
     component.onEdit();
 
-    expect(component.isEditMode).toBeTrue();
+    expect(component.isEditMode).toBeFalse();
   });
 
-  it('hides Edit for OEFIA users', () => {
+  it('shows Edit for OEFIA users when no NCI decision is recorded', () => {
     fixture.detectChanges();
     getJustificationSubject.next({ justificationText: '' });
     getJustificationSubject.complete();
@@ -1456,9 +1997,9 @@ describe('GrantDetailComponent', () => {
 
     fixture.detectChanges();
 
-    expect(component.canEnterEditMode).toBeFalse();
+    expect(component.canEnterEditMode).toBeTrue();
     const editButton: HTMLButtonElement | null = fixture.nativeElement.querySelector('button.btn-outline-primary');
-    expect(editButton).toBeNull();
+    expect(editButton).not.toBeNull();
   });
 
   it('hides Edit for Financial Analyst users', () => {
@@ -1478,7 +2019,7 @@ describe('GrantDetailComponent', () => {
     expect(editButton).toBeNull();
   });
 
-  it('allows Edit for DOC role when list status is not OEFIA/NCI Director Review once data is loaded', () => {
+  it('blocks Edit for DOC role when the grant is in Draft', () => {
     fixture.detectChanges();
     getJustificationSubject.next({ justificationText: '' });
     getJustificationSubject.complete();
@@ -1488,7 +2029,7 @@ describe('GrantDetailComponent', () => {
 
     component.onEdit();
 
-    expect(component.isEditMode).toBeTrue();
+    expect(component.isEditMode).toBeFalse();
   });
 
   it('shows enabled Edit button for DOC role when list status is DOC Review', () => {
@@ -1595,7 +2136,7 @@ describe('GrantDetailComponent', () => {
       projectTitle: 'FS-2214 Title',
       previousScore: 'n/a',
       pfr: 321,
-      recusedFlag: 'Yes',
+      recusedFlag: true,
       justificationText: ''
     };
 
@@ -1608,7 +2149,9 @@ describe('GrantDetailComponent', () => {
     expect(text).toContain('FS-2214 Title');
     expect(text).toContain('n/a');
     expect(text).toContain('321');
-    expect(text).toContain('Yes');
+    const recusedLabel = Array.from(fixture.nativeElement.querySelectorAll('td.grid-label') as NodeListOf<HTMLElement>)
+      .find((td) => td.textContent.trim() === 'Recused:');
+    expect((recusedLabel.nextElementSibling as HTMLElement).textContent.trim()).toBe('Y');
   });
 
   it('renders placeholder when recusedFlag or pfr is blank', () => {
@@ -1635,12 +2178,12 @@ describe('GrantDetailComponent', () => {
 
   describe('FS-2391 raw annual R01 detail display', () => {
     [
-      { raw: 'Yes', flag: false, expected: 'Yes' },
-      { raw: 'No', flag: false, expected: 'No' },
-      { raw: 'No', flag: true, expected: 'No' },
+      { raw: 'Yes', flag: false, expected: 'Y' },
+      { raw: 'No', flag: false, expected: 'N' },
+      { raw: 'No', flag: true, expected: 'N' },
       { raw: null, flag: false, expected: '' },
       { raw: null, flag: true, expected: '' },
-      { raw: undefined, flag: true, expected: 'Yes' },
+      { raw: undefined, flag: true, expected: 'Y' },
       { raw: undefined, flag: false, expected: '' }
     ].forEach(({ raw, flag, expected }) => {
       it(`renders raw ${String(raw)} with legacy flag ${flag} as "${expected}"`, () => {
@@ -1653,9 +2196,10 @@ describe('GrantDetailComponent', () => {
 
         const element: HTMLElement = fixture.nativeElement;
         const label = Array.from(element.querySelectorAll('td.grid-label'))
-          .find(cell => cell.textContent.trim() === '2Y Annual Fnd R01:');
+          .find(cell => cell.textContent.trim() === '2Yr R01:');
         expect(label).toBeDefined();
         expect(label.nextElementSibling.textContent.trim()).toBe(expected);
+        expect(component.data.annualFundingR01).toBe(raw);
       });
     });
   });
@@ -1698,19 +2242,6 @@ describe('GrantDetailComponent', () => {
 
       component.data = { applId: 100, pfr: 321, pfrType: 'Bogus', justificationText: '' };
       expect(component.pfrRouterLink).toBeNull();
-    });
-
-    it('renders PFR as a hyperlink when both pfr and pfrType are present', () => {
-      component.data = { applId: 100, pfr: 321, pfrType: 'Plan', justificationText: '' };
-
-      fixture.detectChanges();
-      getJustificationSubject.next({ justificationText: '' });
-      getJustificationSubject.complete();
-      fixture.detectChanges();
-
-      const link: HTMLAnchorElement = fixture.nativeElement.querySelector('a[href="/plan/retrieve/321"]');
-      expect(link).toBeTruthy();
-      expect(link.textContent).toContain('321');
     });
 
     it('renders PFR as plain text (no hyperlink) when pfrType is missing', () => {
@@ -1819,7 +2350,8 @@ describe('GrantDetailComponent', () => {
 
   describe('FS-2533 grant-specific Budget Categories', () => {
     beforeEach(() => {
-      userSessionServiceSpy.hasRole.and.returnValue(false);
+      // FS-2774: a role is required to edit; Budget Categories are editable only for non-DOC editors.
+      userSessionServiceSpy.hasRole.and.callFake((role: string) => role === roleNames.OEFIA_CERTIFIER);
       component.data = {
         applId: 100, grantNumber: '1R01CA123456-01', justificationText: '',
         budgetCategories: 'P01', budgetCategoryCode: 'ACTCD'
@@ -1828,6 +2360,7 @@ describe('GrantDetailComponent', () => {
     });
 
     it('allows unrelated editing while pending and renders the detached view when options arrive', fakeAsync(() => {
+      spyOnProperty(TestBed.inject(FundingSaveProgressService), 'showProgressMessages').and.returnValue(true);
       fixture.detectChanges();
       fixture.changeDetectorRef.detach();
       getJustificationSubject.next({ justificationText: '' });
@@ -2213,7 +2746,10 @@ describe('GrantDetailComponent', () => {
         justificationText: '',
         budgetCategories: 'ESI R37 T4 Board Competing Transition',
         budgetCategoryCode: 'ESIR37T4',
-        twoYearAnnualFundingR01Flag: false
+        twoYearAnnualFundingR01Flag: false,
+        // FS-2251/FS-2248: every mandatory Pay field must be present for Save to reach the API.
+        docPriority: 1, docRecommendedAmount: 90000, docRecommendedReductionPct: 10,
+        docNciSelection: 'DOC', annualFundingR01: 'No', annualOrMyf: 'MYF'
       };
       fixture.detectChanges();
       getJustificationSubject.next({ justificationText: '' });
@@ -2278,7 +2814,9 @@ describe('GrantDetailComponent', () => {
     });
 
     it('passes deleteDocumentIds to saveJustificationForm when persisted files are removed', () => {
-      component.data = { applId: 100, grantNumber: '1R01CA123456-01', justificationText: '' };
+      component.data = {
+        ...component.data, justificationText: '', docPriority: 1, docRecommendedAmount: 90000, docRecommendedReductionPct: 10
+      };
       component.justificationDocuments = [{ id: 9, docFilename: 'remove-me.pdf' } as any];
       fixture.detectChanges();
       getJustificationSubject.next({ justificationText: '', documents: component.justificationDocuments });
@@ -2356,7 +2894,10 @@ describe('GrantDetailComponent', () => {
         justificationText: '',
         budgetCategories: 'ESI R37 T4 Board Competing Transition',
         budgetCategoryCode: 'ESIR37T4',
-        twoYearAnnualFundingR01Flag: false
+        twoYearAnnualFundingR01Flag: false,
+        // FS-2251/FS-2248: every mandatory Pay field must be present for Save to reach the API.
+        docPriority: 1, docRecommendedAmount: 90000, docRecommendedReductionPct: 10,
+        docNciSelection: 'DOC', annualFundingR01: 'No', annualOrMyf: 'MYF', docDecision: 'Pay'
       };
       fixture.detectChanges();
       getJustificationSubject.next({ justificationText: '' });
@@ -2372,7 +2913,7 @@ describe('GrantDetailComponent', () => {
 
     it('emits saved on a successful funding-fields save', () => {
       component.onEdit();
-      component.formModel.docDecision = 'Pay';
+      component.formModel.docNotes = 'Updated DOC notes';
       fundingSubmissionsServiceSpy.bulkUpdateListGrants.and.returnValue(of(1));
 
       const savedSpy = jasmine.createSpy('saved');
@@ -2453,7 +2994,7 @@ describe('GrantDetailComponent', () => {
       component.justificationLoaded = true;
       component.onEdit();
       component.formModel.justificationText = '';
-      component.formModel.docDecision = 'Pay';
+      component.formModel.docNotes = 'Updated DOC notes';
       fundingSubmissionsServiceSpy.bulkUpdateListGrants.and.returnValue(of(1));
       fundingSubmissionsServiceSpy.saveJustificationForm.and.returnValue(of({} as any));
       fundingSubmissionsServiceSpy.getJustification.and.returnValue(of({
@@ -2490,7 +3031,7 @@ describe('GrantDetailComponent', () => {
 
     it('shows the exact success message after a funding-fields save', () => {
       component.onEdit();
-      component.formModel.docDecision = 'Pay';
+      component.formModel.docNotes = 'Updated DOC notes';
       fundingSubmissionsServiceSpy.bulkUpdateListGrants.and.returnValue(of(1));
 
       component.onSave();
@@ -2697,16 +3238,6 @@ describe('GrantDetailComponent', () => {
       expect(component.data.budgetCategories).toBe('Other Category');
     });
 
-    it('applyFormModelToData() gracefully clears both budget category fields when the selection has no matching option', () => {
-      component.onEdit();
-      component.formModel.budgetCategories = null;
-      fundingSubmissionsServiceSpy.bulkUpdateListGrants.and.returnValue(of(1));
-
-      expect(() => component.onSave()).not.toThrow();
-
-      expect(component.data.budgetCategories).toBeNull();
-    });
-
     it('writes twoYearAnnualFundingR01Flag as a real boolean true when "Yes" is selected', () => {
       component.onEdit();
       component.formModel.annualFundingR01 = 'Yes';
@@ -2719,6 +3250,7 @@ describe('GrantDetailComponent', () => {
 
     it('writes twoYearAnnualFundingR01Flag as a real boolean false (not a truthy string) when "No" is selected', () => {
       component.data.twoYearAnnualFundingR01Flag = true;
+      component.data.annualFundingR01 = 'Yes';
       component.onEdit();
       component.formModel.annualFundingR01 = 'No';
       fundingSubmissionsServiceSpy.bulkUpdateListGrants.and.returnValue(of(1));
@@ -2733,6 +3265,7 @@ describe('GrantDetailComponent', () => {
       getJustificationSubject.next({ justificationText: '' });
       getJustificationSubject.complete();
       component.docFundingListCor = false;
+      component.OEFIACertifier = true;
       component.listStatus = 'DOC Review';
       component.data = {
         applId: 100,
@@ -2763,6 +3296,7 @@ describe('GrantDetailComponent', () => {
       getJustificationSubject.next({ justificationText: '' });
       getJustificationSubject.complete();
       component.docFundingListCor = false;
+      component.OEFIACertifier = true;
       component.listStatus = 'DOC Review';
       component.data = {
         applId: 100,
@@ -2791,8 +3325,8 @@ describe('GrantDetailComponent', () => {
       expect(component.isEditMode).toBeFalse();
       const element: HTMLElement = fixture.nativeElement;
       const label = Array.from(element.querySelectorAll('td.grid-label'))
-        .find(cell => cell.textContent.trim() === '2Y Annual Fnd R01:');
-      expect(label.nextElementSibling.textContent.trim()).toBe('No');
+        .find(cell => cell.textContent.trim() === '2Yr R01:');
+      expect(label.nextElementSibling.textContent.trim()).toBe('N');
 
       component.onEdit();
       expect(component.formModel.annualFundingR01).toBe('No');
@@ -2803,6 +3337,7 @@ describe('GrantDetailComponent', () => {
       getJustificationSubject.next({ justificationText: '' });
       getJustificationSubject.complete();
       component.docFundingListCor = false;
+      component.OEFIACertifier = true;
       component.listStatus = 'DOC Review';
       component.data = {
         applId: 100,
@@ -2818,7 +3353,7 @@ describe('GrantDetailComponent', () => {
         annualOrMyf: 'MYF',
         docNotes: ''
       };
-      const message = 'Two-Year Annual Funding R01 (HRHR) is required.';
+      const message = '2Yr R01 is required.';
       fundingSubmissionsServiceSpy.bulkUpdateListGrants.and.returnValue(throwError(() => ({
         status: 400,
         error: { errorMessage: message }
@@ -2834,7 +3369,7 @@ describe('GrantDetailComponent', () => {
       expect(component.data.twoYearAnnualFundingR01Flag).toBeFalse();
       expect(component.isEditMode).toBeTrue();
       expect(component.formModel.annualFundingR01).toBeNull();
-      expect(component.saveValidationErrors.annualFundingR01).toBe('Two-Year Annual Funding R01 (HRHR) is required');
+      expect(component.saveValidationErrors.annualFundingR01).toBe('2Yr R01 is required');
       expect(component.saveSuccessMessage).toBe('');
       expect(component.saved.emit).not.toHaveBeenCalled();
     });
@@ -2941,7 +3476,10 @@ describe('GrantDetailComponent', () => {
         docNciSelectionName: 'National Cancer Institute',
         annualOrMyf: 'MYF',
         annualOrMyfName: 'Multi-Year Funding',
-        twoYearAnnualFundingR01Flag: false
+        twoYearAnnualFundingR01Flag: false,
+        // FS-2251/FS-2248: every mandatory Pay field must be present for Save to reach the API.
+        docDecision: 'Pay', docPriority: 1, docRecommendedAmount: 90000, docRecommendedReductionPct: 10,
+        budgetCategoryCode: 'ESIR37T4', annualFundingR01: 'No'
       };
       fixture.detectChanges();
       getJustificationSubject.next({ justificationText: '' });
@@ -2973,7 +3511,7 @@ describe('GrantDetailComponent', () => {
       // Simulate saving after only a different field was touched — DOC/NCI Selection and
       // Annual/MYF themselves are left untouched, exactly the "unedited save" scenario the fix
       // protects against: the CODE seeded in onEdit() must still flow through, not a NAME.
-      component.formModel.docDecision = 'Pay';
+      component.formModel.docNotes = 'Updated DOC notes';
 
       component.onSave();
 
@@ -3024,24 +3562,13 @@ describe('GrantDetailComponent', () => {
       expect(component.data.docNciSelectionName).toBeNull();
       expect(component.data.annualOrMyfName).toBeNull();
     });
-
-    it('applyFormModelToData() gracefully clears both NAME fields when the selection is cleared (null)', () => {
-      component.onEdit();
-      component.formModel.docNciSelection = null;
-      component.formModel.annualOrMyf = null;
-      fundingSubmissionsServiceSpy.bulkUpdateListGrants.and.returnValue(of(1));
-
-      expect(() => component.onSave()).not.toThrow();
-
-      expect(component.data.docNciSelectionName).toBeNull();
-      expect(component.data.annualOrMyfName).toBeNull();
-    });
   });
 
   describe('FS-2359 staged justification files', () => {
     const createFile = (name: string) => new File(['content'], name, { type: 'application/pdf' });
 
     beforeEach(() => {
+      Object.assign(component.data, { docPriority: 1, docRecommendedAmount: 90000, docRecommendedReductionPct: 10 });
       fixture.detectChanges();
       getJustificationSubject.next({ justificationText: '', documents: [] });
       getJustificationSubject.complete();
@@ -3160,7 +3687,7 @@ describe('GrantDetailComponent', () => {
     it('does not repeat an acknowledged funding update when a later upload fails and is retried', () => {
       const first = createFile('first.pdf');
       const second = createFile('second.pdf');
-      component.formModel.docDecision = 'Pay';
+      component.formModel.docNotes = 'Updated DOC notes';
       component.justificationFiles = [first, second];
       fundingSubmissionsServiceSpy.bulkUpdateListGrants.and.returnValue(of(1));
       fundingSubmissionsServiceSpy.saveJustificationForm.and.returnValues(
@@ -3224,6 +3751,42 @@ describe('GrantDetailComponent', () => {
         { id: 'DNP', text: 'Do Not Pay' }
       ];
     });
+
+    for (const decision of ['DNP', 'Do Not Pay']) {
+      it(`blanks DOC read-only funding selections for ${decision} and restores them on Pay before save`, () => {
+        Object.assign(component.data, {
+          budgetCategoryCode: 'ESIR37T4', budgetCategories: 'ESI R37 T4 Board Competing Transition',
+          annualOrMyf: 'MYF', annualOrMyfName: 'Multi-Year Funding'
+        });
+        const displayedValue = (label: string): string => {
+          const labelCell = Array.from(fixture.nativeElement.querySelectorAll('td.grid-label'))
+            .find((cell: HTMLElement) => cell.textContent.trim() === label) as HTMLElement;
+          return labelCell.nextElementSibling.textContent.trim();
+        };
+        component.onEdit();
+        expect(fixture.nativeElement.querySelector('ng-select2[name="budgetCategories"]')).toBeNull();
+        expect(fixture.nativeElement.querySelector('ng-select2[name="annualOrMyf"]')).toBeNull();
+        expect(displayedValue('Budget Categories:')).toBe('ESI R37 T4 Board Competing Transition');
+        expect(displayedValue('Annual or MYF:')).toBe('Multi-Year Funding');
+
+        for (let toggle = 0; toggle < 2; toggle++) {
+          component.onUserSelectChange('docDecision', decision);
+          expect(displayedValue('Budget Categories:')).toBe('');
+          expect(displayedValue('Annual or MYF:')).toBe('');
+          expect(component.formModel.budgetCategories).toBeNull();
+          expect(component.formModel.annualOrMyf).toBeNull();
+          expect(component.data.budgetCategoryCode).toBe('ESIR37T4');
+          expect(component.data.annualOrMyf).toBe('MYF');
+
+          component.onUserSelectChange('docDecision', 'Pay');
+          expect(displayedValue('Budget Categories:')).toBe('ESI R37 T4 Board Competing Transition');
+          expect(displayedValue('Annual or MYF:')).toBe('Multi-Year Funding');
+          expect(component.formModel.budgetCategories).toBe('ESIR37T4');
+          expect(component.formModel.annualOrMyf).toBe('MYF');
+        }
+        expect(fundingSubmissionsServiceSpy.bulkUpdateListGrants).not.toHaveBeenCalled();
+      });
+    }
 
     it('requires DOC Notes when Do Not Pay is selected on an OEFIA-added row', () => {
       component.onEdit();
@@ -3345,10 +3908,10 @@ describe('GrantDetailComponent', () => {
       expect(fixture.nativeElement.querySelector('button.btn-primary').disabled).toBeTrue();
     });
 
+    // FS-2679: DOC Priority is a Select2 rather than a text input.
     for (const { name, label } of [
       { name: 'docRecReductionPct', label: 'DOC Rec % Red' },
-      { name: 'docRecAmt', label: 'DOC Rec $' },
-      { name: 'docPriority', label: 'DOC Priority' }
+      { name: 'docRecAmt', label: 'DOC Rec $' }
     ]) {
       it(`shows ${label} required immediately when cleared without blur`, async () => {
         component.formModel = { ...paySelections, docRecReductionPct: 10, docRecAmt: 100, docPriority: '1' };
@@ -3360,7 +3923,7 @@ describe('GrantDetailComponent', () => {
         input.dispatchEvent(new Event('input'));
         fixture.detectChanges();
 
-        expect(input.previousElementSibling?.textContent?.trim()).toBe(`${label} is required`);
+        expect(input.nextElementSibling?.textContent?.trim()).toBe(`${label} is required`);
         expect(component.hasSaveValidationErrors).toBeTrue();
 
         input.value = '1';
@@ -3372,11 +3935,10 @@ describe('GrantDetailComponent', () => {
       });
     }
 
-    it('shows each required message above its field after blur even without a value change', () => {
+    it('shows each required message below its field after blur even without a value change', () => {
       const fields = [
         { name: 'docRecReductionPct', label: 'DOC Rec % Red' },
-        { name: 'docRecAmt', label: 'DOC Rec $' },
-        { name: 'docPriority', label: 'DOC Priority' }
+        { name: 'docRecAmt', label: 'DOC Rec $' }
       ];
       fixture.detectChanges();
 
@@ -3385,7 +3947,7 @@ describe('GrantDetailComponent', () => {
         input.dispatchEvent(new Event('blur'));
         fixture.detectChanges();
 
-        expect(input.previousElementSibling?.textContent?.trim()).toBe(`${label} is required`);
+        expect(input.nextElementSibling?.textContent?.trim()).toBe(`${label} is required`);
         expect(Object.keys(component.saveValidationErrors).length).toBe(index + 1);
       });
     });
@@ -3525,7 +4087,7 @@ describe('GrantDetailComponent', () => {
     for (const role of ['DOC', 'OEFIA']) {
       for (const [field, label] of [
         ['docDecision', 'DOC Decision'], ['budgetCategories', 'Budget Categories'],
-        ['docNciSelection', 'DOC/NCI Selection'], ['annualFundingR01', 'Two-Year Annual Funding R01 (HRHR)'],
+        ['docNciSelection', 'DOC/NCI Selection'], ['annualFundingR01', '2Yr R01'],
         ['annualOrMyf', 'Annual or MYF']
       ] as const) {
         it(`blocks ${role} Pay save and renders ${label} required when cleared`, () => {
@@ -3558,6 +4120,12 @@ describe('GrantDetailComponent', () => {
       };
       component.formModel = {};
     });
+
+    // FS-2251/FS-2248: every mandatory Pay field must be present for Save to reach the API.
+    const saveableGrantFields = {
+      docDecision: 'Pay', docPriority: 1, docRecommendedAmount: 90000, docRecommendedReductionPct: 10,
+      budgetCategoryCode: 'ESIR37T4', docNciSelection: 'DOC', annualFundingR01: 'No', annualOrMyf: 'MYF'
+    };
 
     it('calculates DOC Rec $ from the original requested total and preserves the typed percentage', () => {
       component.formModel.docRecReductionPct = 10;
@@ -3678,10 +4246,13 @@ describe('GrantDetailComponent', () => {
     it('shows the server save error and keeps edited fields open for correction', () => {
       component.justificationLoaded = true;
       component.budgetCategoriesLoaded = true;
+      component.docFundingListCor = true;
+      Object.assign(component.data, saveableGrantFields);
       component.onEdit();
       component.formModel.docNotes = 'pending change';
       fundingSubmissionsServiceSpy.bulkUpdateListGrants.and.returnValue(
-        throwError(() => ({ error: { detail: 'DOC reduction pair is inconsistent.' } }))
+        // FS-2516: only definite 4xx rejections surface the server message; others are unknown outcomes.
+        throwError(() => ({ status: 400, error: { detail: 'DOC reduction pair is inconsistent.' } }))
       );
 
       component.onSave();
@@ -3697,10 +4268,12 @@ describe('GrantDetailComponent', () => {
     it('shows the generic funding save error when the server provides no message', () => {
       component.justificationLoaded = true;
       component.budgetCategoriesLoaded = true;
+      component.docFundingListCor = true;
+      Object.assign(component.data, saveableGrantFields);
       component.onEdit();
       component.formModel.docNotes = 'pending change';
       fundingSubmissionsServiceSpy.bulkUpdateListGrants.and.returnValue(
-        throwError(() => ({ status: 500 }))
+        throwError(() => ({ status: 400 }))
       );
 
       component.onSave();

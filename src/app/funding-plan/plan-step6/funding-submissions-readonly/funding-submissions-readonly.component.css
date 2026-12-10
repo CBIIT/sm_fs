@@ -1,0 +1,31 @@
+:host {
+  display: block;
+}
+
+.funding-submissions-table {
+  width: 100%;
+}
+
+:host ::ng-deep table.dataTable {
+  width: 100%;
+  min-width: 1000px;
+  table-layout: fixed;
+  border-collapse: collapse;
+}
+
+:host ::ng-deep table.dataTable th,
+:host ::ng-deep table.dataTable td {
+  border: 1px solid #ccc;
+  padding: 8px 15px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  vertical-align: top;
+}
+
+:host ::ng-deep table.dataTable th {
+  background-color: #fff;
+}
+
+:host ::ng-deep table.dataTable tbody td {
+  background-color: #f4f4f4;
+}

@@ -14,6 +14,8 @@ import { NciDecisionCellRendererComponent } from '../../table-cell-renderers/nci
 import { FundingSubmissionListGrantDto, FundingSubmissionsService } from '@cbiit/i2efsws-lib';
 import { AppPropertiesService, LoaderService } from '@cbiit/i2ecui-lib';
 import { DataTableDirective } from 'angular-datatables';
+import { AppUserSessionService } from '../../service/app-user-session.service';
+import { roleNames } from '../../service/role-names';
 
 const NO_LOCKABLE_DECISIONS_TOOLTIP = 'There are no Approve or Reject decisions available to lock.';
 const LOCK_SUCCESS_MESSAGE =
@@ -55,10 +57,35 @@ describe('FundingListsComponent', () => {
   let component: FundingListsComponent;
   let fixture: ComponentFixture<FundingListsComponent>;
   let fundingSubmissionsServiceSpy: jasmine.SpyObj<FundingSubmissionsService>;
+  let userSessionServiceSpy: jasmine.SpyObj<AppUserSessionService>;
   let modalRefSpy: { close: jasmine.Spy; dismiss: jasmine.Spy };
+
+  it('FS-2684: shows only undecided, non-recused NCI Director Review grants in Pending Review', () => {
+    component.grants = [
+      buildGrant({ applId: 1, nciDecision: null, recusedFlag: false }),
+      buildGrant({ applId: 2, nciDecision: '', recusedFlag: false }),
+      buildGrant({ applId: 3, nciDecision: undefined, recusedFlag: false }),
+      buildGrant({ applId: 4, nciDecision: null, recusedFlag: true }),
+      buildGrant({ applId: 5, nciDecision: 'Approve' }),
+      buildGrant({ applId: 6, nciDecision: 'Hold' }),
+      buildGrant({ applId: 7, nciDecision: 'Rejected' }),
+      buildGrant({ applId: 8, nciDecision: null, reviewStatusCode: 'DRAFT' }),
+      buildGrant({ applId: 9, nciDecision: null, reviewStatusCode: undefined, reviewStatus: 'NCI Director Review' }),
+      buildGrant({ applId: 10, nciDecision: null, reviewStatusCode: undefined, reviewStatus: 'DOC Review' })
+    ];
+    component.selectedTab = 'pending';
+
+    expect(component.filteredGrants.map(grant => grant.applId)).toEqual([1, 2, 3, 9]);
+    expect(component.getTabCount('pending')).toBe(4);
+    expect(component.getDocCount('DCB')).toBe(4);
+    expect(component.getTabCount('recusals')).toBe(1);
+    expect(component.getTabCount('all')).toBe(8);
+  });
 
   beforeEach(async () => {
     modalRefSpy = { close: jasmine.createSpy('close'), dismiss: jasmine.createSpy('dismiss') };
+    userSessionServiceSpy = jasmine.createSpyObj<AppUserSessionService>('AppUserSessionService', ['hasRole']);
+    userSessionServiceSpy.hasRole.and.returnValue(false);
     fundingSubmissionsServiceSpy = jasmine.createSpyObj<FundingSubmissionsService>('FundingSubmissionsService', [
       'getListDetail',
       'saveNciDecisions',
@@ -87,7 +114,7 @@ describe('FundingListsComponent', () => {
         },
         {
           provide: AppPropertiesService,
-          useValue: { getProperty: () => '' }
+          useValue: { getProperty: (key: string) => key === 'TECH_SUPPORT_EMAIL' ? 'tech-support@example.test' : '' }
         },
         {
           provide: LoaderService,
@@ -100,6 +127,10 @@ describe('FundingListsComponent', () => {
         {
           provide: FundingSubmissionsService,
           useValue: fundingSubmissionsServiceSpy
+        },
+        {
+          provide: AppUserSessionService,
+          useValue: userSessionServiceSpy
         },
         {
           provide: NGXLogger,
@@ -157,6 +188,41 @@ describe('FundingListsComponent', () => {
       queryParams: { listId: 39, selectionDate: component.pageTitle },
       state: { fundingListViewState: outboundState.fundingListViewState }
     });
+  });
+
+  it('displays the detail list name (not the code) and carries it through Director Bulk Edit and back', () => {
+    const navigate = spyOn(TestBed.inject(Router), 'navigate').and.returnValue(Promise.resolve(true));
+    spyOnProperty(history, 'state', 'get').and.returnValue({ navigationId: 3 });
+    spyOn(history, 'replaceState');
+    fundingSubmissionsServiceSpy.getListDetail.and.returnValue(of({
+      ...emptyListDetail(),
+      listCode: 'NOV-06',
+      selectionDateName: 'November 6 Selection',
+      grants: [buildGrant({ applId: 42, nciDecision: 'Hold' })]
+    }));
+    component.listId = 39;
+    component.pageTitle = 'NOV-06';
+
+    (component as any).loadListMeta();
+
+    expect(component.pageTitle).toBe('November 6 Selection');
+    component.selectedRows.set(42, component.grants[0]);
+    component.goToDirectorBulkEdit();
+    const outbound = navigate.calls.mostRecent().args[1];
+    expect(outbound.queryParams.selectionDate).toBe('November 6 Selection');
+    expect(outbound.state.selectionDate).toBe('November 6 Selection');
+
+    const bulkComponent = new DirectorBulkEditComponent(
+      TestBed.inject(ActivatedRoute), TestBed.inject(Router), TestBed.inject(AppPropertiesService),
+      fundingSubmissionsServiceSpy, TestBed.inject(NGXLogger)
+    );
+    bulkComponent.listId = 39;
+    bulkComponent.selectionDate = outbound.queryParams.selectionDate;
+    expect(bulkComponent.backLabel).toBe('Back to November 6 Selection');
+
+    bulkComponent.onBackClick();
+
+    expect(navigate.calls.mostRecent().args[1].queryParams).toEqual({ listId: 39, selectionDate: 'November 6 Selection' });
   });
 
   it('restores the returned tab, DOC, and selections using fresh API rows', () => {
@@ -601,7 +667,7 @@ describe('FundingListsComponent', () => {
     const grant = buildGrant({ lockedBy: 'Example, Jordan', lockedDate: new Date(2026, 9, 30) });
 
     expect(column.render(grant.nciDecision, 'export', grant))
-      .toBe('Approve and locked by Example, Jordan on 10/30/2026');
+      .toBe('Approved and locked by Example, Jordan on 10/30/2026');
     expect(column.render(null, 'filter', buildGrant({ nciDecision: null }))).toBe('');
   });
 
@@ -838,6 +904,33 @@ describe('FundingListsComponent', () => {
       expect(html).not.toContain('Locked');
     });
 
+    it('renders only Details and blocks all decision actions for GM leadership', () => {
+      userSessionServiceSpy.hasRole.and.callFake((role: string) => role === roleNames.GM_LEADERSHIP);
+      const grant = buildGrant({ applId: 13, nciDecision: '' });
+      component.grants = [grant];
+      component.selectedRows.set(13, grant);
+      const navigate = spyOn(TestBed.inject(Router), 'navigate').and.returnValue(Promise.resolve(true));
+
+      const html = renderAction(grant);
+      component.goToDirectorBulkEdit();
+      component.onConfirmDecisionsClick();
+      component.onProceedConfirmDecisions();
+      (component as any).onProcessDecisionSelect(13, 'Approve', undefined, undefined, grant);
+      (component as any).pendingDecision = 'Approve';
+      (component as any).pendingDecisionGrant = grant;
+      component.onConfirmGrantDecision();
+
+      expect(component.isOgaLeadershipView).toBeTrue();
+      expect(html).toContain('toggle-details');
+      expect(html).not.toContain('Process');
+      expect(html).not.toContain('process-option');
+      expect(component.getTabCount('all')).toBe(1);
+      expect(navigate).not.toHaveBeenCalled();
+      expect(TestBed.inject(NgbModal).open).not.toHaveBeenCalled();
+      expect(fundingSubmissionsServiceSpy.saveNciDecisions).not.toHaveBeenCalled();
+      expect(fundingSubmissionsServiceSpy.confirmApprovalsAndRejections).not.toHaveBeenCalled();
+    });
+
     it('refuses a Process decision for a locked row, even when the table row object is stale', () => {
       const openModalSpy = spyOn<any>(component, 'openGrantDecisionModal').and.stub();
       component.grants = [buildGrant({ applId: 13, lockedDate: new Date() })];
@@ -978,7 +1071,7 @@ describe('FundingListsComponent', () => {
 
       component.onProceedConfirmDecisions();
 
-      expect(component.lockErrorMessage).toBe('Unable to lock NCI Director decisions right now. Please try again.');
+      expect(component.lockErrorMessage).toBe('Something unexpected has happened, please contact tech support at tech-support@example.test');
     });
 
     it('blocks Bulk Decision when a selected applId is locked in the refreshed grants', () => {
@@ -992,9 +1085,13 @@ describe('FundingListsComponent', () => {
       expect(component.hasLockedGrantSelected).toBeTrue();
       component.goToDirectorBulkEdit();
       expect(navigateSpy).not.toHaveBeenCalled();
+      expect(component.bulkEditErrorMessage).toBe(`The following grant application(s) ${component.grants[1].grantNumber} are not eligible for bulk edit. Please remove these grants from your selection and click the "Bulk Decision" button again.`);
 
       component.selectedRows.delete(22);
       expect(component.hasLockedGrantSelected).toBeFalse();
+      component.goToDirectorBulkEdit();
+      expect(component.bulkEditErrorMessage).toBe('');
+      expect(navigateSpy).toHaveBeenCalled();
     });
   });
 
@@ -1103,6 +1200,7 @@ describe('FundingListsComponent FS-2343 decision lock (rendered template)', () =
         { provide: LoaderService, useValue: { show: jasmine.createSpy('show'), hide: jasmine.createSpy('hide') } },
         { provide: NgbModal, useValue: { open: jasmine.createSpy('open') } },
         { provide: FundingSubmissionsService, useValue: fundingSubmissionsServiceSpy },
+        { provide: AppUserSessionService, useValue: { hasRole: () => false } },
         { provide: NGXLogger, useValue: { error: jasmine.createSpy('error') } }
       ]
     }).compileComponents();
@@ -1110,6 +1208,22 @@ describe('FundingListsComponent FS-2343 decision lock (rendered template)', () =
     fixture = TestBed.createComponent(FundingListsComponent);
     component = fixture.componentInstance;
     fixture.detectChanges();
+  });
+
+  it('hides decision controls but retains tabs and PDF selection for GM leadership', () => {
+    const userSession = TestBed.inject(AppUserSessionService);
+    spyOn(userSession, 'hasRole').and.callFake((role: string) => role === roleNames.GM_LEADERSHIP);
+    component.grants = [buildGrant({ applId: 91, nciDecision: '' })];
+    component.selectedRows.set(91, component.grants[0]);
+    component.selectedViewDoc = 'Abstract';
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('.confirm-btn')).toBeNull();
+    expect(fixture.nativeElement.textContent).not.toContain('Bulk Decision');
+    expect(fixture.nativeElement.textContent).toContain('Pending Review');
+    expect(fixture.nativeElement.querySelector('#view-doc-type')).not.toBeNull();
+    expect(fixture.nativeElement.textContent).toContain('View PDF');
+    expect(component.canViewPdf).toBeTrue();
   });
 
   const lockButton = (): HTMLButtonElement =>
@@ -1124,7 +1238,7 @@ describe('FundingListsComponent FS-2343 decision lock (rendered template)', () =
     component.grants = [buildGrant({ nciDecision: 'Hold' }), buildGrant({ applId: 2, nciDecision: '' })];
     fixture.detectChanges();
 
-    expect(lockButton().textContent).toContain('Lock Approvals and Rejections');
+    expect(lockButton().textContent).toContain('Confirm Approvals and Rejections');
     expect(lockButton().disabled).toBeTrue();
     expect(lockTooltip().ngbTooltip).toBe(NO_LOCKABLE_DECISIONS_TOOLTIP);
     expect(lockTooltip().disableTooltip).toBeFalse();
@@ -1152,13 +1266,24 @@ describe('FundingListsComponent FS-2343 decision lock (rendered template)', () =
     expect(alert.query(By.css('.btn-close'))).withContext('dismissible').not.toBeNull();
   });
 
-  it('disables Bulk Decision when a locked row is selected', () => {
+  it('allows a mixed selection to show the Bulk Decision eligibility error', () => {
     component.grants = [buildGrant({ applId: 31 }), buildGrant({ applId: 32, lockedDate: new Date() })];
     component.selectedRows.set(31, component.grants[0]);
     fixture.detectChanges();
     expect(bulkDecisionButton().disabled).toBeFalse();
 
     component.selectedRows.set(32, buildGrant({ applId: 32 }));
+    fixture.detectChanges();
+    expect(bulkDecisionButton().disabled).toBeFalse();
+    bulkDecisionButton().click();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain(component.bulkEditErrorMessage);
+    expect(component.bulkEditErrorMessage).toContain('are not eligible for bulk edit');
+  });
+
+  it('disables Bulk Decision when all grants are locked', () => {
+    component.grants = [buildGrant({ applId: 31, lockedDate: new Date() })];
+    component.selectedRows.set(31, component.grants[0]);
     fixture.detectChanges();
     expect(bulkDecisionButton().disabled).toBeTrue();
   });
@@ -1187,6 +1312,7 @@ describe('FundingListsComponent FS-2408 grant-number filter (rendered template)'
         { provide: LoaderService, useValue: { show: jasmine.createSpy('show'), hide: jasmine.createSpy('hide') } },
         { provide: NgbModal, useValue: { open: jasmine.createSpy('open') } },
         { provide: FundingSubmissionsService, useValue: fundingSubmissionsServiceSpy },
+        { provide: AppUserSessionService, useValue: { hasRole: () => false } },
         { provide: NGXLogger, useValue: { error: jasmine.createSpy('error') } }
       ]
     }).compileComponents();
@@ -1219,6 +1345,73 @@ describe('FundingListsComponent FS-2408 grant-number filter (rendered template)'
     field().dispatchEvent(new Event('input', { bubbles: true }));
     fixture.detectChanges();
   };
+
+  describe('empty tab state', () => {
+    beforeEach(() => {
+      spyOn(TestBed.inject(AppUserSessionService), 'hasRole')
+        .and.callFake(role => role === roleNames.NCI_DIRECTOR);
+    });
+
+    it('shows the empty message and hides filters and results for each empty tab', () => {
+      const root = fixture.nativeElement as HTMLElement;
+      const content = root.querySelector('.grant-tab-content') as HTMLElement;
+      component.grants = [];
+
+      for (const tab of component.tabs) {
+        component.selectTab(tab.id);
+        fixture.detectChanges();
+
+        expect(root.querySelector('p[role="status"]')?.textContent.trim())
+          .toBe('There are currently no grants in this status.');
+        expect(root.querySelector('p[role="status"]').classList.contains('font-italic')).toBeTrue();
+        expect(content.hidden).toBeTrue();
+        expect(content.contains(root.querySelector('.doc-filters'))).toBeTrue();
+        expect(content.contains(root.querySelector('.grant-number-filter'))).toBeTrue();
+        expect(content.contains(root.querySelector('.results'))).toBeTrue();
+        expect(root.querySelector('.overview').closest('[hidden]')).toBeNull();
+        expect(root.querySelector('.tabs').closest('[hidden]')).toBeNull();
+      }
+    });
+
+    it('restores populated tab content without recreating the table when switching tabs', () => {
+      const root = fixture.nativeElement as HTMLElement;
+      const content = root.querySelector('.grant-tab-content') as HTMLElement;
+      const table = root.querySelector('table[datatable]');
+      component.grants = [buildGrant({ nciDecision: 'Approve' })];
+      fixture.detectChanges();
+
+      const tabs = Array.from(root.querySelectorAll<HTMLButtonElement>('.tab-btn'));
+      tabs.find(button => button.textContent.includes('On Hold')).click();
+      fixture.detectChanges();
+      expect(content.hidden).toBeTrue();
+      expect(root.querySelector('p[role="status"]')).not.toBeNull();
+
+      tabs.find(button => button.textContent.includes('Approved')).click();
+      fixture.detectChanges();
+      expect(content.hidden).toBeFalse();
+      expect(root.querySelector('p[role="status"]')).toBeNull();
+      expect(root.querySelector('table[datatable]')).toBe(table);
+      expect(component.filteredGrants.length).toBe(1);
+    });
+
+    it('keeps filters and results visible when a populated tab has no search matches', () => {
+      const root = fixture.nativeElement as HTMLElement;
+      component.grants = [buildGrant()];
+      component.selectTab('approved');
+      component.grantNumbers = 'R01CA999999';
+      component.searchGrantNumbers();
+      fixture.detectChanges();
+
+      expect(component.filteredGrants.length).toBe(0);
+      expect(component.getTabCount('approved')).toBe(1);
+      expect((root.querySelector('.grant-tab-content') as HTMLElement).hidden).toBeFalse();
+      expect(root.querySelector('p[role="status"]')).toBeNull();
+
+      resetButton().click();
+      fixture.detectChanges();
+      expect(component.filteredGrants.length).toBe(1);
+    });
+  });
 
   it('renders the Filter and Search heading with a decorative rule after the tabs', () => {
     const root = fixture.nativeElement as HTMLElement;
@@ -1504,6 +1697,8 @@ describe('FundingListsComponent FS-2408 grant-number filter (rendered template)'
   });
 
   it('right-aligns the counter below the field with and without validation feedback', () => {
+    component.grants = [buildGrant()];
+    fixture.detectChanges();
     useBootstrapFieldBoxSizing();
     const metaRow = fixture.nativeElement.querySelector('.grant-number-filter .grant-number-text-meta') as HTMLElement;
     expect(counter().parentElement).toBe(metaRow);
@@ -1530,6 +1725,8 @@ describe('FundingListsComponent FS-2408 grant-number filter (rendered template)'
   });
 
   it('keeps validation feedback and the counter readable when the row wraps at a narrow width', () => {
+    component.grants = [buildGrant()];
+    fixture.detectChanges();
     const filter = fixture.nativeElement.querySelector('.grant-number-filter') as HTMLElement;
     useBootstrapFieldBoxSizing();
     filter.style.width = '180px';

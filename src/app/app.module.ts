@@ -97,6 +97,7 @@ import { PdNameRequiredValidatorDirective } from './validators/pd-name-required-
 import { CancerActivityRequiredValidatorDirective } from './validators/cancer-activity-required-validator.directive';
 import { UploadBudgetDocumentsComponent } from './upload-budget-documents/upload-budget-documents.component';
 import { ApprovedCostsComponent } from './funding-request/workflow/approved-costs/approved-costs.component';
+import { FundingSubmissionComponent } from './funding-request/workflow/funding-submission/funding-submission.component';
 import { BudgetInfoComponent } from './cans/budget-info/budget-info.component';
 import { ActiveInitialPayValidatorDirective } from './validators/active-initial-pay-validator.directive';
 import { OefiaTypesComponent } from './cans/oefia-types/oefia-types.component';
@@ -128,6 +129,7 @@ import { PlanStep3Component } from './funding-plan/plan-step3/plan-step3.compone
 import { PlanStep4Component } from './funding-plan/plan-step4/plan-step4.component';
 import { PlanStep5Component } from './funding-plan/plan-step5/plan-step5.component';
 import { PlanStep6Component } from './funding-plan/plan-step6/plan-step6.component';
+import { FundingSubmissionsReadonlyComponent } from './funding-plan/plan-step6/funding-submissions-readonly/funding-submissions-readonly.component';
 import {
   ApproverNameRendererComponent
 } from './funding-request/workflow/approver-list/approver-name-renderer/approver-name-renderer.component';
@@ -268,6 +270,7 @@ import { SearchListsComponent } from './funding-submissions/search-lists/search-
 import { GrantDetailComponent } from './funding-submissions/search-lists/grant-detail/grant-detail.component';
 import { BulkEditComponent } from './funding-submissions/search-lists/bulk-edit/bulk-edit.component';
 import { UserSelect2ChangeDirective } from './funding-submissions/user-select2-change.directive';
+import { FundingSaveOverlayComponent } from './funding-submissions/funding-save-overlay.component';
 import { FundingRequestErrorScopeInterceptor } from './funding-submissions/funding-request-error-scope.service';
 import { FundingListsSearchComponent } from './funding-submissions/funding-lists-search/funding-lists-search.component';
 import { FundingListsComponent } from './funding-submissions/funding-lists/funding-lists.component';
@@ -388,6 +391,7 @@ export function combinedInitializerFactory(
 
 @NgModule({ declarations: [
         AppComponent,
+  FundingSubmissionsReadonlyComponent,
         SearchFilterComponent,
         FundingRequestTypeComponent,
         SearchPoolComponent,
@@ -431,6 +435,7 @@ export function combinedInitializerFactory(
         CancerActivityRequiredValidatorDirective,
         UploadBudgetDocumentsComponent,
         ApprovedCostsComponent,
+        FundingSubmissionComponent,
         BudgetInfoComponent,
         ActiveInitialPayValidatorDirective,
         OefiaTypesComponent,
@@ -533,6 +538,7 @@ export function combinedInitializerFactory(
         GrantDetailComponent,
         BulkEditComponent,
         UserSelect2ChangeDirective,
+        FundingSaveOverlayComponent,
         FundingListsSearchComponent,
         FundingListsComponent,
         DirectorBulkEditComponent,

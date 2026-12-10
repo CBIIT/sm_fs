@@ -9,6 +9,9 @@ import { finalize } from 'rxjs/operators';
 import { DataTableDirective } from 'angular-datatables';
 import { Select2OptionData } from 'ng-select2';
 import { AppPropertiesService, LoaderService } from '@cbiit/i2ecui-lib';
+import { AppUserSessionService } from '../../service/app-user-session.service';
+import { roleNames } from '../../service/role-names';
+import { unexpectedErrorMessage } from '../doc-pay-defaults';
 import {
   FundingSubmissionListGrantDto,
   FundingSubmissionNciDecisionRequestDto,
@@ -62,6 +65,7 @@ export class FundingListsComponent implements OnInit, AfterViewInit, OnDestroy {
   docRecommendedTotal = 0;
   decisionSuccessMessage = '';
   lockErrorMessage = '';
+  bulkEditErrorMessage = '';
   isLockingDecisions = false;
 
   grantViewerUrl = '';
@@ -94,6 +98,14 @@ export class FundingListsComponent implements OnInit, AfterViewInit, OnDestroy {
   get selectedTabLabel(): string {
     const selected = this.tabs.find(tab => tab.id === this.selectedTab);
     return selected?.label || 'Pending Review';
+  }
+
+  get isOgaLeadershipView(): boolean {
+    return this.userSessionService.hasRole(roleNames.GM_LEADERSHIP)
+      && !this.userSessionService.hasRole(roleNames.NCI_DIRECTOR)
+      && !this.userSessionService.hasRole(roleNames.OEFIA_CERTIFIER)
+      && !this.userSessionService.hasRole(roleNames.FINANCIAL_ANALYST)
+      && !this.userSessionService.hasRole(roleNames.DOC_FUNDING_LIST_COR);
   }
 
   grants: FundingSubmissionListGrantDto[] = [];
@@ -168,7 +180,8 @@ export class FundingListsComponent implements OnInit, AfterViewInit, OnDestroy {
     private propertiesService: AppPropertiesService,
     private loaderService: LoaderService,
     private fundingSubmissionsService: FundingSubmissionsService,
-    private modalService: NgbModal
+    private modalService: NgbModal,
+    private userSessionService: AppUserSessionService
   ) {}
 
   ngOnInit(): void {
@@ -385,6 +398,13 @@ export class FundingListsComponent implements OnInit, AfterViewInit, OnDestroy {
           render: (_data: any, _type: any, row: FundingSubmissionListGrantDto) => {
             const applId = Number(row?.applId);
             const expandedIcon = this.detailComponentsByApplId.has(applId) ? 'fa-minus-circle' : 'fa-plus-circle';
+            const detailsButtonHtml = `
+                <button class="btn btn-link p-0 toggle-details d-block mx-auto mb-1" title="Details" data-appl-id="${applId}">
+                  <i class="far ${expandedIcon} fa-lg"></i>
+                </button>`;
+            if (this.isOgaLeadershipView) {
+              return `<div class="d-flex flex-column align-items-center gap-1 action-cell-wrap">${detailsButtonHtml}</div>`;
+            }
             const isLocked = this.isGrantLocked(row);
             const options = isLocked
               ? ''
@@ -398,9 +418,7 @@ export class FundingListsComponent implements OnInit, AfterViewInit, OnDestroy {
 
             return `
               <div class="d-flex flex-column align-items-center gap-1 action-cell-wrap">
-                <button class="btn btn-link p-0 toggle-details d-block mx-auto mb-1" title="Details" data-appl-id="${applId}">
-                  <i class="far ${expandedIcon} fa-lg"></i>
-                </button>
+                ${detailsButtonHtml}
                 <div class="btn-group process-dropdown-wrap">
                   ${actionButtonHtml}
                   <div class="dropdown-menu process-menu">
@@ -492,13 +510,27 @@ export class FundingListsComponent implements OnInit, AfterViewInit, OnDestroy {
     return this.grants.some(grant => this.isLockableDecision(grant));
   }
 
+  get allGrantsLocked(): boolean {
+    return this.grants.length > 0 && this.grants.every(grant => this.isGrantLocked(grant));
+  }
+
   get isLockActionDisabled(): boolean {
     return !this.hasLockableDecisions || this.isLockingDecisions;
   }
 
   goToDirectorBulkEdit(): void {
-    const selectedGrants = Array.from(this.selectedRows.values());
-    if (!selectedGrants.length || this.hasLockedGrantSelected) {
+    if (this.isOgaLeadershipView) {
+      return;
+    }
+    this.bulkEditErrorMessage = '';
+    const selectedGrants = Array.from(this.selectedRows.values()).map(selected =>
+      this.grants.find(grant => Number(grant.applId) === Number(selected.applId)) || selected);
+    const ineligibleGrants = selectedGrants.filter(grant => this.isGrantLocked(grant));
+    if (ineligibleGrants.length) {
+      this.bulkEditErrorMessage = `The following grant application(s) ${ineligibleGrants.map(grant => grant.grantNumber).join(', ')} are not eligible for bulk edit. Please remove these grants from your selection and click the "Bulk Decision" button again.`;
+      return;
+    }
+    if (!selectedGrants.length) {
       return;
     }
 
@@ -531,7 +563,7 @@ export class FundingListsComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   onConfirmDecisionsClick(): void {
-    if (this.isLockActionDisabled) {
+    if (this.isOgaLeadershipView || this.isLockActionDisabled) {
       return;
     }
     this.confirmDecisionsModalRef = this.modalService.open(this.confirmDecisionsWarningModalRef, { centered: true });
@@ -542,7 +574,7 @@ export class FundingListsComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   onProceedConfirmDecisions(): void {
-    if (this.isLockingDecisions) {
+    if (this.isOgaLeadershipView || this.isLockingDecisions) {
       return;
     }
 
@@ -574,7 +606,7 @@ export class FundingListsComponent implements OnInit, AfterViewInit, OnDestroy {
     const status = Number(err?.status);
     if (status === 403) return 'You are not authorized to lock NCI Director decisions.';
     if (status === 409) return 'There are no Approve or Reject decisions available to lock. They may already be locked.';
-    return 'Unable to lock NCI Director decisions right now. Please try again.';
+    return unexpectedErrorMessage(this.propertiesService.getProperty('TECH_SUPPORT_EMAIL'));
   }
 
   ngOnDestroy(): void {
@@ -744,7 +776,7 @@ export class FundingListsComponent implements OnInit, AfterViewInit, OnDestroy {
     const recused = grant.recusedFlag === true;
 
     if (tabId === 'all') return true;
-    if (tabId === 'pending') return !decision;
+    if (tabId === 'pending') return !decision && !recused;
     if (tabId === 'approved') return decision === 'APPROVE';
     if (tabId === 'hold') return decision === 'HOLD';
     if (tabId === 'rejected') return decision === 'REJECTED';
@@ -785,7 +817,7 @@ export class FundingListsComponent implements OnInit, AfterViewInit, OnDestroy {
     this.fundingSubmissionsService.getListDetail(this.listId).subscribe({
       next: (detail: any) => {
         this.loadErrorMessage = '';
-        this.pageTitle = detail.listCode || this.pageTitle;
+        this.pageTitle = detail.selectionDateName;
         this.status = detail.currentStatusDescrip || '';
         this.listStatus = detail.currentStatusDescrip || '';
         const grants = this.extractGrantsFromDetail(detail);
@@ -801,7 +833,7 @@ export class FundingListsComponent implements OnInit, AfterViewInit, OnDestroy {
       },
       error: err => {
         this.logger.error('Failed to load funding list detail', err);
-        this.loadErrorMessage = 'Unable to load funding list data right now. Please try again.';
+        this.loadErrorMessage = unexpectedErrorMessage(this.propertiesService.getProperty('TECH_SUPPORT_EMAIL'));
         this.clearListData();
       }
     });
@@ -1209,7 +1241,7 @@ export class FundingListsComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   private getProcessOptionsForGrant(grant: FundingSubmissionListGrantDto): ProcessOption[] {
-    if (this.isGrantLocked(grant)) {
+    if (this.isOgaLeadershipView || this.isGrantLocked(grant)) {
       return [];
     }
 
@@ -1239,7 +1271,7 @@ export class FundingListsComponent implements OnInit, AfterViewInit, OnDestroy {
     tr?: JQuery,
     rowData?: FundingSubmissionListGrantDto
   ): void {
-    if (!Number.isFinite(applId)) {
+    if (this.isOgaLeadershipView || !Number.isFinite(applId)) {
       return;
     }
 
@@ -1265,7 +1297,7 @@ export class FundingListsComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   onConfirmGrantDecision(): void {
-    if (!this.pendingDecision || !this.pendingDecisionGrant) {
+    if (this.isOgaLeadershipView || !this.pendingDecision || !this.pendingDecisionGrant) {
       return;
     }
 
@@ -1350,7 +1382,7 @@ export class FundingListsComponent implements OnInit, AfterViewInit, OnDestroy {
       error: err => {
         if (this.listId !== listId) return;
         this.logger.error('Failed to refresh saved NCI Director decisions', err);
-        this.loadErrorMessage = 'The decision was saved, but its details could not be refreshed. Please refresh the page to see the latest decision details.';
+        this.loadErrorMessage = `${unexpectedErrorMessage(this.propertiesService.getProperty('TECH_SUPPORT_EMAIL'))} The decision was saved, but its details could not be refreshed. Please refresh the page to see the latest decision details.`;
       }
     });
   }
@@ -1368,7 +1400,7 @@ export class FundingListsComponent implements OnInit, AfterViewInit, OnDestroy {
     if (status === 403) return 'You are not authorized to save NCI Director decisions.';
     if (status === 404) return 'Funding list or active membership was not found.';
     if (status === 409) return 'This grant is locked or no longer eligible for updates.';
-    return 'Unable to save NCI Director decision right now. Please try again.';
+    return unexpectedErrorMessage(this.propertiesService.getProperty('TECH_SUPPORT_EMAIL'));
   }
 
   get grantDecisionModalTitle(): string {
@@ -1396,6 +1428,9 @@ export class FundingListsComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   private openGrantDecisionModal(grant: FundingSubmissionListGrantDto, decision: ProcessOption['value']): void {
+    if (this.isOgaLeadershipView) {
+      return;
+    }
     this.pendingDecision = decision;
     this.pendingDecisionGrant = grant;
     this.pendingDecisionGrantNumber = String(grant?.grantNumber || '').trim();

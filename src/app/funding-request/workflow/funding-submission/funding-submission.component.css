@@ -1,0 +1,27 @@
+:host {
+  display: block;
+}
+
+.funding-submission-table {
+  width: 100%;
+  min-width: 900px;
+  table-layout: fixed;
+  border-collapse: collapse;
+}
+
+.funding-submission-table th,
+.funding-submission-table td {
+  border: 1px solid #ccc;
+  padding: 8px 15px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  vertical-align: top;
+}
+
+.funding-submission-table th {
+  background-color: #fff;
+}
+
+.funding-submission-table tbody td {
+  background-color: #f4f4f4;
+}

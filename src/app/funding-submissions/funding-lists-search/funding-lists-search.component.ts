@@ -51,7 +51,6 @@ export class FundingListsSearchComponent implements OnInit, AfterViewInit, OnDes
   private hasSavedSearchListsState = false;
   private defaultPendingReviewApplied = false;
   private readonly INIT_API_TIMEOUT_MS = 15000;
-  private readonly LIST_ID_PRELOAD_LIMIT = 100;
 
   selectionDateOptions: Select2OptionData[] = [];
   listIdOptions: Select2OptionData[] = [];
@@ -86,6 +85,9 @@ export class FundingListsSearchComponent implements OnInit, AfterViewInit, OnDes
   }
 
   private getPendingReviewCountRequest(): Observable<number> {
+    if (this.isOgaLeadershipView) {
+      return of(0);
+    }
     const pendingReviewType = this.getPendingReviewTypeForCurrentUser();
     if (pendingReviewType === 'NCI_DIRECTOR') {
       return this.fundingSubmissionsService.getNciDirectorPendingReviewListCount();
@@ -102,6 +104,31 @@ export class FundingListsSearchComponent implements OnInit, AfterViewInit, OnDes
     return pendingReviewType
       ? { ...baseCriteria, pendingReviewType }
       : baseCriteria;
+  }
+
+  get isOgaLeadershipView(): boolean {
+      return this.userSessionService.isFundingSubmissionsOgaLeadershipView;
+  }
+
+  private normalizeSearchCriteriaForAudience(
+    criteria: FundingSubmissionListSearchCriteriaDto
+  ): FundingSubmissionListSearchCriteriaDto {
+    const normalized = { ...(criteria || {}) };
+    if (!this.isOgaLeadershipView) {
+      return normalized;
+    }
+
+    delete normalized.pendingReviewOnly;
+    delete normalized.pendingReviewType;
+    if (normalized.listStatus?.length) {
+      const listStatus = normalized.listStatus.filter(status => status !== 'Pending Review');
+      if (listStatus.length) {
+        normalized.listStatus = listStatus;
+      } else {
+        delete normalized.listStatus;
+      }
+    }
+    return normalized;
   }
 
   private triggerTableInit(): void {
@@ -162,24 +189,17 @@ export class FundingListsSearchComponent implements OnInit, AfterViewInit, OnDes
       },
     });
 
-    const initialListSearchCriteria: FundingSubmissionListSearchCriteriaDto = {
-      start: 0,
-      length: this.LIST_ID_PRELOAD_LIMIT,
-    };
-
-    this.fundingSubmissionsService.searchLists(initialListSearchCriteria).pipe(
+    this.http.get<number[]>('/i2efsws/api/v1/funding-submissions/lists/ids').pipe(
       timeout(this.INIT_API_TIMEOUT_MS),
       catchError((err) => {
         this.logger.error('Failed to load dropdown options', err);
-        return of({ data: [] } as any);
+        return of([] as number[]);
       })
     ).subscribe({
-      
-      next: (result) => {
-        const data = result.data || [];
-        this.listIdOptions = data.map(item => ({
-          id: String(item.listId),
-          text: String(item.listId)
+      next: (ids: number[]) => {
+        this.listIdOptions = ids.map(id => ({
+          id: String(id),
+          text: String(id)
         }));
       },
     });
@@ -231,19 +251,26 @@ export class FundingListsSearchComponent implements OnInit, AfterViewInit, OnDes
         const savedCriteria = saved.searchCriteria || {};
         const stalePendingStatus = saved.selectedListStatus === 'Pending Review'
           || savedCriteria.listStatus?.includes('Pending Review');
-        this.selectedListStatus = stalePendingStatus ? null : saved.selectedListStatus;
+        this.selectedListStatus = (stalePendingStatus || this.isOgaLeadershipView)
+          && saved.selectedListStatus === 'Pending Review'
+          ? null
+          : saved.selectedListStatus;
         this.selectedSelectionDate = saved.selectedSelectionDate;
         this.listIdFilter = saved.listIdFilter;
         this.filterForm?.form.patchValue(saved.formValue);
         if (saved.showResults) {
           const { nihNetworkId: _nihNetworkId, ...criteria } = savedCriteria;
-          this.pendingReviewOnly = stalePendingStatus || criteria.pendingReviewOnly === true;
+          const normalizedCriteria = this.normalizeSearchCriteriaForAudience(criteria);
+          this.pendingReviewOnly = this.isOgaLeadershipView
+            ? false
+            : stalePendingStatus || criteria.pendingReviewOnly === true;
           if (stalePendingStatus && criteria.listStatus?.includes('Pending Review')) {
-            criteria.listStatus = criteria.listStatus.filter(status => status !== 'Pending Review');
+            normalizedCriteria.listStatus = normalizedCriteria.listStatus
+              ?.filter(status => status !== 'Pending Review');
           }
           this.searchCriteria = this.pendingReviewOnly
-            ? this.buildPendingReviewCriteria(criteria)
-            : criteria;
+            ? this.buildPendingReviewCriteria(normalizedCriteria)
+            : normalizedCriteria;
           this.showResults = true;
           this.triggerTableInit();
         }
@@ -256,7 +283,7 @@ export class FundingListsSearchComponent implements OnInit, AfterViewInit, OnDes
       processing: false,
       scrollX: true,
       scrollCollapse: true,
-      autoWidth: false,
+      autoWidth: true,
       language: {
         paginate: {
           first: '<i class="far fa-chevron-double-left" title="First"></i>',
@@ -283,8 +310,7 @@ export class FundingListsSearchComponent implements OnInit, AfterViewInit, OnDes
         }, // 1
         {
           title: 'List Name',
-          data: 'code',
-          width: '130px',
+          data: 'selectionDateName',
           defaultContent: ''
         }, // 2
         {
@@ -310,7 +336,7 @@ export class FundingListsSearchComponent implements OnInit, AfterViewInit, OnDes
             ? { ngTemplateRef: { ref: this.fundingListActionRenderer } }
             : {
                 render: (_data: number, _type: any, row: any) =>
-                  `<a href="javascript:void(0)" class="view-list-link-fallback" data-listid="${row.listId}" data-code="${row.code || ''}">View List</a>`
+                  `<a href="javascript:void(0)" class="view-list-link-fallback" data-listid="${row.listId}">View List</a>`
               })
         }, // 5
       ],
@@ -345,8 +371,8 @@ export class FundingListsSearchComponent implements OnInit, AfterViewInit, OnDes
             $(dt.table(0).body())
               .off('click', '.view-list-link-fallback')
               .on('click', '.view-list-link-fallback', (e: any) => {
-                const $el = $(e.currentTarget);
-                this.onViewList({ listId: $el.data('listid'), code: $el.data('code') });
+                // Recover the row from DataTables so the list name is never round-tripped through HTML.
+                this.onViewList(dt.row($(e.currentTarget).closest('tr')).data());
               });
           });
         }, 0);
@@ -360,11 +386,11 @@ export class FundingListsSearchComponent implements OnInit, AfterViewInit, OnDes
   }
 
   onViewList(row: any): void {
-    const targetRoute = this.isNciDirector
+    const targetRoute = this.isNciDirector || this.isOgaLeadershipView
       ? '/funding-submissions/funding-lists'
       : '/funding-submissions/search';
     this.router.navigate([targetRoute], {
-      queryParams: { listId: row?.listId, selectionDate: row?.code || '', from: 'lists' }
+      queryParams: { listId: row?.listId, selectionDate: row?.selectionDateName || '', from: 'lists' }
     });
   }
 
@@ -375,6 +401,7 @@ export class FundingListsSearchComponent implements OnInit, AfterViewInit, OnDes
       || !this.pendingReviewCountLoaded
       || this.defaultPendingReviewApplied
       || this.hasSavedSearchListsState
+      || this.isOgaLeadershipView
       || !pendingReviewType
       || this.pendingReviewCount <= 0
     ) {
@@ -396,7 +423,7 @@ export class FundingListsSearchComponent implements OnInit, AfterViewInit, OnDes
     $this.latestColumns = columns;
     $this.latestOrder = order;
     const body: FundingSubmissionListSearchCriteriaDto = {
-      ...$this.searchCriteria,
+      ...$this.normalizeSearchCriteriaForAudience($this.searchCriteria),
       draw: dataTablesParameters.draw,
       columns,
       order,
@@ -421,7 +448,7 @@ export class FundingListsSearchComponent implements OnInit, AfterViewInit, OnDes
     // FS-2033: send the current business filters together with the retained normalized columns[] and
     // order[] so the backend can resolve each order's columnName and reproduce the live grid's sort.
     const body: FundingSubmissionListSearchCriteriaDto = {
-      ...this.searchCriteria,
+      ...this.normalizeSearchCriteriaForAudience(this.searchCriteria),
       columns: this.latestColumns,
       order: this.latestOrder,
       start: 0,
@@ -508,7 +535,7 @@ export class FundingListsSearchComponent implements OnInit, AfterViewInit, OnDes
   }
 
   onPendingReviewClick(): void {
-    if (this.pendingReviewCount <= 0) {
+    if (this.isOgaLeadershipView || this.pendingReviewCount <= 0) {
       return;
     }
 

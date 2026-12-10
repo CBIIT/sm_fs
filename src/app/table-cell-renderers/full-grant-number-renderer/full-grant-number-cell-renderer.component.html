@@ -1,6 +1,6 @@
 <div *ngIf="skip"><img src="images/grant-skip.png" alt="SKIP" width="40" height="16"  class="tdlabel"></div>
 <div *ngIf="exception"><img src="images/grant-exception.png" alt="EXCEPTION" width="64" height="20" class="tdlabel"></div>
-<a href="{{grantViewerUrl+data.applId}}" target="yourgrant" ngbTooltip="Click to View Grant Details">{{data.fullGrantNum ? data.fullGrantNum : data.grantNumber}}</a>
+<div><a href="{{grantViewerUrl+data.applId}}" target="yourgrant" ngbTooltip="Click to View Grant Details">{{data.fullGrantNum ? data.fullGrantNum : data.grantNumber}}</a></div>
 <div class="grant-icons">
   <a href="{{eGrantsUrl+data.applId}}" target="yourgrant" ngbTooltip="Click to go to this grant folder in the eGrants module." container="body">
     <span class="egrants-icon"></span>
@@ -12,17 +12,33 @@
   </div>
   <div *ngIf="data.grantNumber">
       <a href="" (click)="$event.preventDefault()" [ngbTooltip]="instituteTooltip" container="body">
-    <i class='fa fa-university' aria-hidden='true'></i>
+    <img *ngIf="data.recusedFlag === true || data.recused == 'Y'" src="images/institution-recused.svg" width="18" height="16" alt="Recused institution">
+    <i *ngIf="data.recusedFlag !== true && data.recused != 'Y'" class='fa fa-university' aria-hidden='true'></i>
   </a>
   </div>
 
-<!--   <div *ngIf="data.grantNumber">
-    <a href="{{i2eURL+'fs/#/search/immediate?grantNum='+data.grantNumber}}" ngbTooltip="View Funding Document"
-      target="_blank" aria-label="View Funding Document" container="body">
-      <i class="far fa-file" aria-hidden="true"></i></a>
-  </div> -->
+<div *ngIf="data.grantNumber">
+    <a href="" (click)="confirmViewFundingDocument($event, fundingDocumentConfirmation)" ngbTooltip="View Funding Document"
+      aria-label="View Funding Document" container="body">
+      <i class="fas fa-file" aria-hidden="true"></i></a>
+  </div>
 
 
   <ng-content>
   </ng-content>
 </div>
+
+<ng-template #fundingDocumentConfirmation let-modal>
+  <div class="modal-header">
+    <h4 class="modal-title" id="funding-document-confirmation-title">WARNING!</h4>
+  </div>
+  <div class="modal-body">
+    <ngb-alert type="warning" [dismissible]="false">
+      <p class="mb-0">You are about to leave this page to go to the Grants sub-tab of Funding Selections. Any unsaved changes will be lost. Do you want to continue?</p>
+    </ngb-alert>
+  </div>
+  <div class="modal-footer d-flex justify-content-center">
+    <button type="button" class="btn btn-outline-secondary mx-5" (click)="modal.dismiss()">Cancel</button>
+    <button type="button" class="btn btn-primary mx-5" (click)="modal.close(true)">Ok, proceed</button>
+  </div>
+</ng-template>

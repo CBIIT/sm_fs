@@ -1,6 +1,8 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { DiversitySupplementComponent } from './diversity-supplement.component';
+import { AppTestingModule } from '../testing/app-testing.module';
+import { NgForm } from '@angular/forms';
 
 describe('DiversitySupplementComponent', () => {
   let component: DiversitySupplementComponent;
@@ -8,6 +10,8 @@ describe('DiversitySupplementComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
+      imports: [ AppTestingModule ],
+      providers: [ { provide: NgForm, useValue: new NgForm([], []) } ],
       declarations: [ DiversitySupplementComponent ]
     })
     .compileComponents();

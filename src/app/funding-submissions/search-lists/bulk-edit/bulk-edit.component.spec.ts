@@ -8,7 +8,7 @@ import { NGXLogger } from 'ngx-logger';
 import { NgbModal, NgbTooltip, NgbTooltipModule } from '@ng-bootstrap/ng-bootstrap';
 import { By } from '@angular/platform-browser';
 import { FundingSubmissionBulkEditRequestDto, FundingSubmissionDocPayDefaultsDto, FundingSubmissionListDetailDto, FundingSubmissionListGrantDto, FundingSubmissionsService } from '@cbiit/i2efsws-lib';
-import { AppPropertiesService } from '@cbiit/i2ecui-lib';
+import { AppPropertiesService, LoaderService } from '@cbiit/i2ecui-lib';
 
 import { BulkEditComponent } from './bulk-edit.component';
 import { FundingSubmDropdownLookupService } from '../../funding-subm-dropdown-lookup.service';
@@ -17,6 +17,10 @@ import { roleNames } from '../../../service/role-names';
 import { UserSelect2ChangeDirective } from '../../user-select2-change.directive';
 import { FUNDING_WRITE_RECOVERY_STORAGE, FundingWriteRecoveryService } from '../../funding-write-recovery.service';
 import { MemoryStorage } from '../../testing/memory-storage';
+import { FundingSaveProgressService } from '../../funding-save-progress.service';
+import { environment } from 'src/environments/environment';
+import { FundingSaveOverlayComponent } from '../../funding-save-overlay.component';
+import { fundingSaveNavigationGuard } from '../../funding-save-navigation.guard';
 
 @Component({
   selector: 'ng-select2',
@@ -131,11 +135,12 @@ describe('BulkEditComponent', () => {
     ]));
 
     const propertiesServiceSpy = jasmine.createSpyObj('AppPropertiesService', ['getProperty']);
-    propertiesServiceSpy.getProperty.and.returnValue('http://example/');
+    propertiesServiceSpy.getProperty.and.callFake((key: string) =>
+      key === 'TECH_SUPPORT_EMAIL' ? 'tech-support@example.test' : 'http://example/');
 
     await TestBed.configureTestingModule({
       imports: [FormsModule, NgbTooltipModule],
-      declarations: [BulkEditComponent, FakeNgSelect2Component, UserSelect2ChangeDirective],
+      declarations: [BulkEditComponent, FakeNgSelect2Component, UserSelect2ChangeDirective, FundingSaveOverlayComponent],
       schemas: [NO_ERRORS_SCHEMA],
       providers: [
         { provide: Router, useValue: jasmine.createSpyObj('Router', ['navigate']) },
@@ -568,13 +573,14 @@ describe('BulkEditComponent', () => {
     });
 
     describe('FS-2714 defaults lookup HTTP failures', () => {
-      const lookupMessage = 'We\'ve encountered an unexpected error retrieving grant data. '
-        + 'Please contact Technical Support for support.';
+      const lookupMessage = 'Something unexpected has happened, please contact tech support at support@example.gov';
 
       function defaultsAlert(): HTMLElement {
         fixture.detectChanges();
+        const message = component.docPayDefaultsError === component.docPayDefaultsLookupError
+          ? component.unexpectedErrorMessage : component.docPayDefaultsError;
         return Array.from<HTMLElement>(fixture.nativeElement.querySelectorAll('[role="alert"]'))
-          .find(alert => alert.textContent.includes('Retry defaults'));
+          .find(alert => alert.textContent.replace(/\s+/g, ' ').includes(message));
       }
 
       beforeEach(() => {
@@ -618,7 +624,7 @@ describe('BulkEditComponent', () => {
           expect(component.canSave).toBeTrue();
           component.onSave();
           expect(fundingSubmissionsServiceSpy.bulkUpdateListGrants).not.toHaveBeenCalled();
-          expect(alert.querySelector('button').textContent).toContain('Retry defaults');
+          expect(alert.querySelector('button')).toBeNull();
           fundingSubmissionsServiceSpy.getDocPayDefaults.and.returnValue(of(defaultRows));
           component.loadDocPayDefaults();
           expect(component.docPayDefaultsError).toBe('');
@@ -1524,8 +1530,8 @@ describe('BulkEditComponent', () => {
       component.onSave();
 
       expect(component.hasMandatoryFieldError(component.rows[0], 'annualFundingR01')).toBeTrue();
-      expect(component.getMandatoryFieldErrorMessage('Two-Year Annual Funding R01 (HRHR)'))
-        .toBe('Two-Year Annual Funding R01 (HRHR) is required');
+      expect(component.getMandatoryFieldErrorMessage('2Yr R01'))
+        .toBe('2Yr R01 is required');
       expect(component.canSave).toBeTrue();
       expect(fundingSubmissionsServiceSpy.bulkUpdateListGrants).not.toHaveBeenCalled();
 
@@ -1541,7 +1547,7 @@ describe('BulkEditComponent', () => {
       { key: 'docNciSelection', label: 'DOC/NCI Selection', makeBlank: (row: any) => row.docNciSelection = ' ' },
       {
         key: 'annualFundingR01',
-        label: 'Two-Year Annual Funding R01 (HRHR)',
+        label: '2Yr R01',
         makeBlank: (row: any) => row.annualFundingR01 = null
       },
       { key: 'annualOrMyf', label: 'Annual or MYF', makeBlank: (row: any) => row.annualOrMyf = '  ' }
@@ -1596,7 +1602,7 @@ describe('BulkEditComponent', () => {
         ['budgetCategories', 'Budget Categories'],
         ['docDecision', 'DOC Decision'],
         ['docNciSelection', 'DOC/NCI Selection'],
-        ['annualFundingR01', 'Two-Year Annual Funding R01 (HRHR)'],
+        ['annualFundingR01', '2Yr R01'],
         ['annualOrMyf', 'Annual or MYF']
       ].forEach(([field, label]) => {
         expect(component.hasMandatoryFieldError(row, field)).toBeTrue();
@@ -2376,6 +2382,190 @@ describe('BulkEditComponent', () => {
     });
   });
 
+  describe('page-blocking save progress', () => {
+    function saveProgress(): FundingSaveProgressService {
+      return TestBed.inject(FundingSaveProgressService);
+    }
+
+    function enableProgressMessages(): void {
+      spyOnProperty(saveProgress(), 'showProgressMessages').and.returnValue(true);
+    }
+
+    function editNotes(rows: any[]): void {
+      initializeFixtureWithGrants(rows);
+      component.rows.forEach(row => row.docNotes = `changed ${row.applId}`);
+      component.onRowFieldChange();
+    }
+
+    it('holds one block across queued rows and hides transient save text by default', () => {
+      editNotes([grant({ applId: 100 }), grant({ applId: 200 })]);
+      const firstWrite = new Subject<number>();
+      const firstRead = new Subject<FundingSubmissionListDetailDto>();
+      fundingSubmissionsServiceSpy.bulkUpdateListGrants.and.returnValues(firstWrite, of(1));
+      fundingSubmissionsServiceSpy.getListDetail.and.returnValues(firstRead, of({
+        grants: component.rows.map(row => ({ ...row }))
+      }));
+
+      component.onSave();
+      fixture.detectChanges();
+      expect(saveProgress().active).toBeTrue();
+      expect(fixture.nativeElement.textContent).not.toContain('Saving');
+      expect(getSaveButton()).toBeTruthy();
+
+      firstWrite.next(1);
+      firstWrite.complete();
+      expect(saveProgress().active).toBeTrue();
+      firstRead.next({ grants: component.rows.map(row => ({ ...row })) });
+      expect(fundingSubmissionsServiceSpy.bulkUpdateListGrants).toHaveBeenCalledTimes(2);
+      expect(saveProgress().active).toBeFalse();
+      expect(component.saveSuccessMessage).toBe('Success! Bulk changes have been applied');
+    });
+
+    it('shows the transient save text when the property is on', () => {
+      enableProgressMessages();
+      editNotes([grant()]);
+      fundingSubmissionsServiceSpy.bulkUpdateListGrants.and.returnValue(new Subject<number>());
+
+      component.onSave();
+      fixture.detectChanges();
+
+      expect(fixture.nativeElement.textContent).toContain('Saving changes...');
+      expect(fixture.nativeElement.textContent).toContain('Saving...');
+    });
+
+    it('releases the block and keeps terminal messages visible on definite failure and unknown outcome', () => {
+      editNotes([grant()]);
+      fundingSubmissionsServiceSpy.bulkUpdateListGrants.and.returnValue(
+        throwError(() => ({ status: 400, error: { detail: 'DOC reduction pair is inconsistent.' } })));
+      component.onSave();
+      fixture.detectChanges();
+      expect(saveProgress().active).toBeFalse();
+      expect(fixture.nativeElement.textContent).toContain('DOC reduction pair is inconsistent.');
+
+      fundingSubmissionsServiceSpy.bulkUpdateListGrants.and.returnValue(throwError(() => ({ status: 500 })));
+      component.onSave();
+      fixture.detectChanges();
+      expect(saveProgress().active).toBeFalse();
+      expect(fixture.nativeElement.textContent).toContain('may still be running');
+    });
+
+    it('releases its block when destroyed mid-save', () => {
+      editNotes([grant()]);
+      fundingSubmissionsServiceSpy.bulkUpdateListGrants.and.returnValue(new Subject<number>());
+      component.onSave();
+      expect(saveProgress().active).toBeTrue();
+      fixture.destroy();
+      expect(saveProgress().active).toBeFalse();
+    });
+
+    it('releases the block and requires refresh when obtaining the readback throws synchronously', () => {
+      editNotes([grant({ applId: 100 }), grant({ applId: 200 })]);
+      fundingSubmissionsServiceSpy.bulkUpdateListGrants.and.returnValue(of(1));
+      fundingSubmissionsServiceSpy.getListDetail.and.callFake(() => { throw new Error('client failure'); });
+
+      component.onSave();
+      fixture.detectChanges();
+
+      expect(component.isSaving).toBeFalse();
+      expect(saveProgress().active).toBeFalse();
+      expect(fundingSubmissionsServiceSpy.bulkUpdateListGrants).toHaveBeenCalledTimes(1);
+      expect(component.savedChangesNeedRefresh).toBeTrue();
+      expect(component.saveErrorMessage).toContain('Retry refresh');
+      expect(TestBed.inject(FundingWriteRecoveryService).get(component.listId, 100)?.state).toBe('saved');
+      expect(fixture.nativeElement.textContent)
+        .toContain('Some grants require a saved-value refresh before they can be saved again.');
+      expect(Array.from<HTMLButtonElement>(fixture.nativeElement.querySelectorAll('button'))
+        .some(button => button.textContent.includes('Retry refresh'))).toBeFalse();
+    });
+
+    it('releases the block with an explicit refresh-required error when the queue fails unexpectedly', () => {
+      editNotes([grant()]);
+      fundingSubmissionsServiceSpy.bulkUpdateListGrants.and.returnValue(of(1));
+      spyOn(component as any, 'refreshSavedFundingRequest').and.throwError('unexpected');
+
+      component.onSave();
+      fixture.detectChanges();
+
+      expect(component.isSaving).toBeFalse();
+      expect(saveProgress().active).toBeFalse();
+      expect(component.saveErrorMessage)
+        .toBe('The save stopped unexpectedly. Some changes may have been saved. Retry refresh before saving again.');
+      expect(component.savedChangesNeedRefresh).toBeTrue();
+      expect(TestBed.inject(FundingWriteRecoveryService).get(component.listId, component.rows[0].applId)?.state)
+        .toBe('saved');
+    });
+  });
+
+  describe('FundingSaveProgressService, overlay, and navigation guard', () => {
+    it('shows progress text only for an explicit boolean true environment flag, ignoring administered properties', () => {
+      const original = environment.FUNDING_SUBMISSIONS_SHOW_SAVE_PROGRESS;
+      (TestBed.inject(AppPropertiesService).getProperty as jasmine.Spy).and.returnValue('true');
+      try {
+        expect(original).toBeFalse();
+        for (const [value, expected] of [[false, false], [undefined, false], ['true', false], [true, true]] as Array<[any, boolean]>) {
+          (environment as any).FUNDING_SUBMISSIONS_SHOW_SAVE_PROGRESS = value;
+          expect(saveProgress().showProgressMessages).withContext(String(value)).toBe(expected);
+        }
+      } finally {
+        environment.FUNDING_SUBMISSIONS_SHOW_SAVE_PROGRESS = original;
+      }
+    });
+
+    it('keeps the block until every owner ends and ignores stale tokens', () => {
+      const first = saveProgress().begin();
+      const second = saveProgress().begin();
+      saveProgress().end(first);
+      saveProgress().end(first);
+      expect(saveProgress().active).toBeTrue();
+      saveProgress().end(second);
+      expect(saveProgress().active).toBeFalse();
+    });
+
+    it('is independent of the shared LoaderService', () => {
+      const loader = new LoaderService(jasmine.createSpyObj('NGXLogger', ['trace', 'debug', 'info', 'log', 'warn', 'error']));
+      const token = saveProgress().begin();
+      loader.show();
+      loader.hide();
+      expect(saveProgress().active).toBeTrue();
+      saveProgress().end(token);
+    });
+
+    it('blocks navigation only while a save is active', () => {
+      const guard = () => TestBed.runInInjectionContext(() =>
+        fundingSaveNavigationGuard(null, null, null, null));
+      expect(guard()).toBeTrue();
+      const token = saveProgress().begin();
+      expect(guard()).toBeFalse();
+      saveProgress().end(token);
+      expect(guard()).toBeTrue();
+    });
+
+    it('renders a page dimmer and swallows keyboard input while active', () => {
+      const overlay = TestBed.createComponent(FundingSaveOverlayComponent);
+      overlay.detectChanges();
+      expect(overlay.nativeElement.querySelector('.dimmer')).toBeNull();
+
+      const token = saveProgress().begin();
+      overlay.detectChanges();
+      expect(overlay.nativeElement.querySelector('.dimmer .spinner')).not.toBeNull();
+      const blocked = new KeyboardEvent('keydown', { key: 'Enter', cancelable: true, bubbles: true });
+      document.body.dispatchEvent(blocked);
+      expect(blocked.defaultPrevented).toBeTrue();
+
+      saveProgress().end(token);
+      overlay.detectChanges();
+      expect(overlay.nativeElement.querySelector('.dimmer')).toBeNull();
+      const allowed = new KeyboardEvent('keydown', { key: 'Enter', cancelable: true, bubbles: true });
+      document.body.dispatchEvent(allowed);
+      expect(allowed.defaultPrevented).toBeFalse();
+      overlay.destroy();
+    });
+
+    function saveProgress(): FundingSaveProgressService {
+      return TestBed.inject(FundingSaveProgressService);
+    }
+  });
+
   describe('FS-2108 — DOC Bulk Edit OEFIA Notes read-only behavior', () => {
     it('ngOnInit() reads DOC and OEFIA roles and treats DOC-only users as unable to edit OEFIA Notes', () => {
       setRoles(true, false);
@@ -2501,19 +2691,14 @@ describe('BulkEditComponent', () => {
       expect(component.canSave).toBeTrue();
     });
 
-    it('DOC-only: shared OEFIA Notes is rendered as an empty read-only textarea', () => {
+    it('DOC-only: shared OEFIA Notes is not rendered', () => {
       setRoles(true, false);
       spyOnProperty(history, 'state', 'get').and.returnValue({ listId: 1, selectionDate: '', grants: [grant()] });
 
       fixture.detectChanges();
 
-      const bulkOefiaTextarea = fixture.nativeElement.querySelector('textarea[name="bulkOefiaNotes"]');
-      const readOnlyOefiaTextarea = fixture.nativeElement.querySelector('textarea[aria-label="OEFIA Notes"]');
-      expect(bulkOefiaTextarea).toBeNull();
-      expect(readOnlyOefiaTextarea).not.toBeNull();
-      expect(readOnlyOefiaTextarea.readOnly).toBeTrue();
-      expect(readOnlyOefiaTextarea.value).toBe('');
-      expect(fixture.nativeElement.textContent).not.toContain('View only');
+      expect(fixture.nativeElement.querySelector('textarea[name="bulkOefiaNotes"]')).toBeNull();
+      expect(fixture.nativeElement.querySelector('textarea[aria-label="OEFIA Notes"]')).toBeNull();
     });
 
     it('OEFIA-capable: shared OEFIA Notes is rendered as an editable textarea', () => {

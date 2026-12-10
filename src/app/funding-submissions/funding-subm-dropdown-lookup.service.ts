@@ -3,6 +3,7 @@ import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { map, shareReplay } from 'rxjs/operators';
 import { Select2OptionData } from 'ng-select2';
+import { SelectionDateCodeDto } from '@cbiit/i2efsws-lib';
 
 /** Raw JSON shape returned by the backend lookup endpoints (mirrors SelectionDateCodeDto). */
 interface LookupCodeDto {
@@ -30,7 +31,7 @@ export function mapLookupOptions(rows: Array<{ code?: string; name?: string }>):
  * `FundingSubmissionsServiceImpl`). {@code getDocDecisions()} and
  * {@code getAnnualFundingR01Options()} remain mock/placeholder data
  * ({@code FundingSubmDropdownLookupConstants} in `sm_i2e_fs_ws`) because no corresponding lookup
- * table exists in the schema for DOC Decision or Two-Year Annual Funding R01 — this is a schema
+ * table exists in the schema for DOC Decision or 2Yr R01 — this is a schema
  * gap, not an oversight. Once the generated client covers these endpoints, this service can be
  * removed in favor of `FundingSubmissionsService`.</p>
  */
@@ -48,6 +49,10 @@ export class FundingSubmDropdownLookupService {
   private annualOrMyfOptions$: Observable<Select2OptionData[]>;
 
   constructor(private http: HttpClient) {}
+
+  getAddGrantsSelectionDates(): Observable<SelectionDateCodeDto[]> {
+    return this.http.get<SelectionDateCodeDto[]>(`${this.basePath}/selection-dates/add-grants`);
+  }
 
   getBudgetCategories(): Observable<Select2OptionData[]> {
     if (!this.budgetCategories$) {

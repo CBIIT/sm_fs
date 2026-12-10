@@ -104,7 +104,6 @@
     </div>
     <div *ngIf="removalRefreshError" class="alert alert-danger" role="alert">
         {{ removalRefreshError }}
-        <button type="button" class="btn btn-link btn-sm" (click)="retryRemovalRefresh()">Retry refresh</button>
     </div>
     <div *ngIf="removalOutcomeUnknown" class="alert alert-warning" role="alert">
         The removal may still be running. Do not retry it or leave this page until support confirms it has
@@ -122,7 +121,7 @@
         {{ fundingRecoveryError }}
         <button type="button" class="btn btn-link btn-sm" (click)="loadPendingFundingRecoveries()">Retry recovery check</button>
     </div>
-    <div *ngIf="pendingFundingGrantLabels.length" class="alert alert-warning" role="status">
+    <div *ngIf="pendingFundingGrantLabels.length && (!saveProgress.active || saveProgress.showProgressMessages)" class="alert alert-warning" role="status">
         Funding save pending for {{ pendingFundingGrantLabels.join(', ') }}. If it does not finish, reopen the grant and follow its recovery instructions before saving another grant.
     </div>
     <div #justificationWarningAlert *ngIf="justificationWarningMessage" class="alert alert-warning alert-dismissible fade show" role="alert">
@@ -137,10 +136,13 @@
     </div>
     <div class="row g-0 save-success-row" *ngIf="saveSuccessMessage.length > 0 && blockedGrantNumbers.length === 0">
     <div class="col-12">
-      <ngb-alert type="success" [dismissible]="true" (closed)="saveSuccessMessage = ''; originalAmendmentConflictMessages = []">
+      <ngb-alert type="success" [dismissible]="true" (closed)="saveSuccessMessage = ''; originalAmendmentConflictMessages = []; advancedDocStageRejectionMessages = []">
         <span><b>{{saveSuccessMessage}}</b></span>
         <ul *ngIf="originalAmendmentConflictMessages.length">
           <li *ngFor="let message of originalAmendmentConflictMessages">{{ message }}</li>
+        </ul>
+        <ul *ngIf="advancedDocStageRejectionMessages.length">
+          <li *ngFor="let message of advancedDocStageRejectionMessages">{{ message }}</li>
         </ul>
       </ngb-alert>
     </div>
@@ -203,9 +205,12 @@
     </div>
 
     <!-- Grants in the List -->
-    <div class="card mb-3">
-        <div class="card-body">
-            <h5 class="card-title fw-bold my-3">Grants in the List</h5>
+    <div class="mb-3">
+        <div class="">
+            <div class="d-flex align-items-center justify-content-between mb-3">
+            <h5 class="h3 mb-0 me-3 flex-shrink-0">Grants in the List</h5>
+            <hr class="flex-grow-1" aria-hidden="true">
+            </div>
             <div *ngIf="isNciDirector" class="btn-group mb-3" role="tablist" aria-label="NCI grant review categories">
                 <button *ngFor="let tab of nciTabs" type="button" class="btn"
                     [class.btn-primary]="selectedNciTab === tab.id"
@@ -219,6 +224,10 @@
       each additional column that you want to sort. Please note, sorting by column headers will unselect any selected
       rows.</p>
       
+            <ngb-alert *ngIf="bulkEditErrorMessage" type="danger" [dismissible]="true" (closed)="bulkEditErrorMessage = ''" role="alert">
+                {{ bulkEditErrorMessage }}
+            </ngb-alert>
+
             <!-- Action buttons -->
             <div class="d-flex gap-2 mb-3" *ngIf="!isNciDirector">
                 <!-- Bulk Edit -->
@@ -269,7 +278,8 @@
                 [data]="data"
                 [eGrantsUrl]="eGrantsUrl"
                 [grantViewerUrl]="grantViewerUrl"
-                [i2eURL]="i2eURL">
+                [i2eURL]="i2eURL"
+                (fundingDocumentNavigationConfirmed)="onFundingDocumentNavigationConfirmed()">
               </app-full-grant-number-cell-renderer>
             </ng-template>
             <ng-template #foaCellRender let-data="adtData">

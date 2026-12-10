@@ -45,6 +45,6 @@
 }
 
 ::ng-deep .funding-lists-search-page table.dataTable {
-  table-layout: fixed !important;
+  table-layout: auto !important;
   border-collapse: separate !important;
 }

@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { NewInvestigatorComponent } from './new-investigator.component';
+import { AppTestingModule } from '../testing/app-testing.module';
 
 describe('NewInvestigatorComponent', () => {
   let component: NewInvestigatorComponent;
@@ -8,6 +9,7 @@ describe('NewInvestigatorComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
+      imports: [ AppTestingModule ],
       declarations: [ NewInvestigatorComponent ]
     })
     .compileComponents();

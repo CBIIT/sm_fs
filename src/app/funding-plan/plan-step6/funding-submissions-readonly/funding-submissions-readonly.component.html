@@ -1,0 +1,31 @@
+<div class="row">
+  <div class="col-12 d-flex align-items-start">
+    <h2 id="funding-submissions-heading">Funding Submissions</h2>
+    <button type="button" class="collapse-toggle btn btn-link ms-auto"
+            [attr.aria-expanded]="!collapsed" aria-controls="funding-submissions-collapse"
+          [attr.aria-label]="collapsed ? 'Show funding submissions' : 'Hide funding submissions'"
+            (click)="collapsed = !collapsed"></button>
+  </div>
+  <div class="col-12" id="funding-submissions-collapse" [ngbCollapse]="collapsed" (shown)="adjustColumns()">
+    <table datatable [dtOptions]="dtOptions" [dtTrigger]="dtTrigger"
+           class="funding-submissions-table row-border" aria-labelledby="funding-submissions-heading">
+    </table>
+  </div>
+  <div class="col-12">
+    <hr>
+  </div>
+</div>
+
+<ng-template #fullGrantNumberRenderer let-data="adtData">
+  <app-full-grant-number-cell-renderer [data]="data" [eGrantsUrl]="eGrantsUrl"
+                                     [grantViewerUrl]="grantViewerUrl" [i2eURL]="i2eURL">
+  </app-full-grant-number-cell-renderer>
+</ng-template>
+<ng-template #nciDecisionRenderer let-data="adtData">
+  <app-nci-decision-cell-renderer *ngIf="data.listId != null || data.nciDecision; else noMembershipDecision"
+                                [data]="data"></app-nci-decision-cell-renderer>
+  <ng-template #noMembershipDecision>None</ng-template>
+</ng-template>
+<ng-template #submissionValueRenderer let-data="adtData" let-field="field">
+  {{ displayValue(data, field) }}
+</ng-template>

@@ -1,6 +1,6 @@
 import { ChangeDetectorRef, Component, EventEmitter, Input, OnChanges, OnDestroy, OnInit, Output, SimpleChanges, TemplateRef, ViewChild } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
-import { FundingSubmBulkEditFieldsDto, FundingSubmissionDocPayDefaultsDto, FundingSubmissionListGrantDto, FundingSubmissionsService } from '@cbiit/i2efsws-lib';
+import { FundingSubmBulkEditFieldsDto, FundingSubmissionDocPayDefaultsDto, FundingSubmissionListGrantDto, FundingSubmissionsService, Item as NciDecisionItem } from '@cbiit/i2efsws-lib';
 import { AppPropertiesService } from '@cbiit/i2ecui-lib';
 import { AppUserSessionService } from '../../../service/app-user-session.service';
 import { NGXLogger } from 'ngx-logger';
@@ -9,24 +9,25 @@ import { Select2OptionData } from 'ng-select2';
 import { NgbModal, NgbModalRef } from '@ng-bootstrap/ng-bootstrap';
 import { FundingSubmDropdownLookupService } from '../../funding-subm-dropdown-lookup.service';
 import { saveAs } from 'file-saver';
-import { catchError, concatMap, defaultIfEmpty, from, map, Observable, of, Subscription, take, tap } from 'rxjs';
+import { catchError, concatMap, defaultIfEmpty, EMPTY, from, map, Observable, of, Subscription, take, tap } from 'rxjs';
 
 import { DocumentsDto } from '@cbiit/i2efsws-lib/model/documentsDto';
 import { DocumentService } from '../../../service/document.service';
 import {
   applyDocPayDefaults, DOC_PAY_DEFAULTS_LOOKUP_ERROR, DOC_PAY_SELECTION_FIELDS, DocPayDefaultField, DocPayProvenance,
   docPayDefaultsLookupLogContext, DocPaySelectionField, DocPaySelections, isBlankSelection, isPayDecision,
-  requireDocPayDefaults, technicalSupportMailto, isWholeDollarAmount, isValidReductionPctForCalculation, parseExactDecimal, toFiniteNumberOrNull,
+  requireDocPayDefaults, technicalSupportMailto, unexpectedErrorMessage, isWholeDollarAmount, isValidReductionPctForCalculation, parseExactDecimal, toFiniteNumberOrNull,
   validateDocRecommendation
 } from '../../doc-pay-defaults';
 import { FundingRequestErrorScopeService } from '../../funding-request-error-scope.service';
+import { FundingSaveProgressService } from '../../funding-save-progress.service';
 import { GrantBudgetCategoryOptions } from '../../grant-budget-category-options';
 import {
   FundingWriteRecoveryService, FundingWriteRecoveryState, isDefiniteFundingWriteRejection
 } from '../../funding-write-recovery.service';
 import { DetailPriorityCoordinator } from '../detail-priority-coordinator';
 
-type GrantEditFormModel = FundingSubmBulkEditFieldsDto & { justificationText?: string };
+type GrantEditFormModel = FundingSubmBulkEditFieldsDto & { justificationText?: string, directorNotes?: string, nciDecision?: string };
 
 interface FundingSaveReadback {
   rejectionReason?: string;
@@ -57,7 +58,11 @@ export class GrantDetailComponent implements OnInit, OnChanges, OnDestroy {
   private handledDataChange: any = null;
   private grantChangeSequence = 0;
   private readonly grantBudgetOptions: GrantBudgetCategoryOptions;
-
+  nciDecisionOptions: Select2OptionData[] = [
+    { id: 'Approve', text: 'Approve' },
+    { id: 'Hold', text: 'On Hold' },
+    { id: 'Rejected', text: 'Reject' }
+  ];
   @Input()
   set data(value: any) {
     const previousApplId = this.grantData?.applId;
@@ -105,6 +110,12 @@ export class GrantDetailComponent implements OnInit, OnChanges, OnDestroy {
   budgetCategoriesLoaded = false;
 
   formModel: GrantEditFormModel = {};
+  private doNotPaySnapshot: {
+    fields: GrantEditFormModel;
+    files: File[];
+    fileError: string | null;
+    deleteDocumentIds: number[];
+  } | null = null;
   docPayDefaultsLoading = false;
   docPayDefaultsError: string | null = null;
   readonly docPayDefaultsLookupError = DOC_PAY_DEFAULTS_LOOKUP_ERROR;
@@ -127,7 +138,7 @@ export class GrantDetailComponent implements OnInit, OnChanges, OnDestroy {
   private observedSelections: DocPaySelections = {};
   private static readonly FUNDING_FIELDS = [
     'docDecision', 'docPriority', 'docRecAmt', 'docRecReductionPct', 'docNciSelection',
-    'annualFundingR01', 'budgetCategories', 'docNotes', 'oefiaNotes', 'annualOrMyf'
+    'annualFundingR01', 'budgetCategories', 'docNotes', 'oefiaNotes', 'annualOrMyf', 'directorNotes', 'nciDecision'
   ] as const;
   justificationFiles: File[] = [];
   justificationDocuments: DocumentsDto[] = [];
@@ -139,6 +150,7 @@ export class GrantDetailComponent implements OnInit, OnChanges, OnDestroy {
   docFundingListCor = false;
   OEFIACertifier = false;
   financialAnalyst = false;
+  nciDirector = false;
   doNotPayOefiaLockActive = false;
   saveValidationError: string | null = null;
   saveValidationErrors: Record<string, string> = {};
@@ -147,7 +159,10 @@ export class GrantDetailComponent implements OnInit, OnChanges, OnDestroy {
   private initialFundingSnapshot = '';
   private initialJustificationText = '';
   private cancelModalRef: NgbModalRef;
-  private savingInProgress = false;
+  private saving = false;
+  private saveProgressToken: number | null = null;
+  private justificationSaveSubscription: Subscription;
+  private justificationSaveVersion = 0;
   private suppressNextLeavePrompt = false;
 
   // Client-side validation constants — mirror FsubJustificationConstants (sm_i2e_fs_ws)
@@ -174,7 +189,8 @@ export class GrantDetailComponent implements OnInit, OnChanges, OnDestroy {
     private dropdownLookupService: FundingSubmDropdownLookupService,
     private documentService: DocumentService,
     private fundingWriteRecovery: FundingWriteRecoveryService,
-    private fundingErrorScope: FundingRequestErrorScopeService
+    private fundingErrorScope: FundingRequestErrorScopeService,
+    private saveProgress: FundingSaveProgressService
   ) {
     this.grantBudgetOptions = new GrantBudgetCategoryOptions(
       this.fundingSubmissionsService, this.fundingErrorScope, (applId, state) => {
@@ -195,6 +211,7 @@ export class GrantDetailComponent implements OnInit, OnChanges, OnDestroy {
     this.docFundingListCor = this.userSessionService.hasRole(roleNames.DOC_FUNDING_LIST_COR);
     this.OEFIACertifier = this.userSessionService.hasRole(roleNames.OEFIA_CERTIFIER);
     this.financialAnalyst = this.userSessionService.hasRole(roleNames.FINANCIAL_ANALYST);
+    this.nciDirector = this.userSessionService.hasRole(roleNames.NCI_DIRECTOR);
     this.fetchDropdownOptions();
     this.refreshJustificationData();
     this.initialized = true;
@@ -234,7 +251,7 @@ export class GrantDetailComponent implements OnInit, OnChanges, OnDestroy {
     });
     this.dropdownLookupService.getAnnualFundingR01Options().subscribe({
       next: options => { this.yesNoOptions = options; this.cdr.detectChanges(); },
-      error: err => this.logger.error('Failed to load Two-Year Annual Funding R01 options', err)
+      error: err => this.logger.error('Failed to load 2Yr R01 options', err)
     });
     this.dropdownLookupService.getAnnualOrMyfOptions().subscribe({
       next: options => { this.annualMyfOptions = options; this.cdr.detectChanges(); },
@@ -258,6 +275,9 @@ export class GrantDetailComponent implements OnInit, OnChanges, OnDestroy {
     }
   }
 
+  get isOgaLeadershipView(): boolean {
+    return this.userSessionService.isFundingSubmissionsOgaLeadershipView;
+  }
   get budgetCategoryStatus(): 'loading' | 'ready' | 'error' {
     return this.grantBudgetOptions.state(this.data?.applId)?.status ?? 'error';
   }
@@ -307,7 +327,6 @@ export class GrantDetailComponent implements OnInit, OnChanges, OnDestroy {
     if (!this.justificationLoaded || this.savingInProgress || this.pendingFundingReadback) {
       return;
     }
-    // DOC users can only edit while list status is DOC Review.
     if (!this.canEnterEditMode) {
       return;
     }
@@ -337,7 +356,7 @@ export class GrantDetailComponent implements OnInit, OnChanges, OnDestroy {
     } else if (this.fundingRecoveryState === 'unknown') {
       this.unknownFundingReadback = this.createRecoveryReadback('unknown');
     }
-    this.fetchDocPriorityOptions();
+    if (!this.nciDirector) this.fetchDocPriorityOptions();
     this.recomputeDoNotPayOefiaLock();
     this.cdr.detectChanges();
   }
@@ -378,7 +397,9 @@ export class GrantDetailComponent implements OnInit, OnChanges, OnDestroy {
         if (!this.isEditMode || this.editVersion !== editVersion || this.listId !== listId
           || this.data?.applId !== applId) return;
         this.docPriorityOptionsLoading = false;
-        this.docPriorityOptionsError = 'Unable to load DOC Priority options. Retry to select a priority.';
+        this.docPriorityOptionsError = error instanceof HttpErrorResponse
+          ? unexpectedErrorMessage(this.propertiesService.getProperty('TECH_SUPPORT_EMAIL'))
+          : 'Unable to load DOC Priority options. Retry to select a priority.';
         this.logger.error('Failed to load DOC Priority options', error, { listId, applId });
         this.cdr.detectChanges();
       }
@@ -403,14 +424,40 @@ export class GrantDetailComponent implements OnInit, OnChanges, OnDestroy {
     if (this.fundingSaveSubscription && !this.fundingSaveSubscription.closed) {
       this.fundingSaveSubscription.unsubscribe();
     }
+    this.justificationSaveSubscription?.unsubscribe();
     if (this.docPriorityOptionsSubscription && !this.docPriorityOptionsSubscription.closed) {
       this.docPriorityOptionsSubscription.unsubscribe();
     }
   }
 
   onDocDecisionChange(): void {
-    this.loadDocPayDefaults();
     this.recomputeDoNotPayOefiaLock();
+    if (this.doNotPayOefiaLockActive) {
+      if (!this.doNotPaySnapshot) {
+        const {
+          docPriority, docRecAmt, docRecReductionPct, annualFundingR01,
+          annualOrMyf, budgetCategories, docNciSelection, justificationText
+        } = this.formModel;
+        this.doNotPaySnapshot = {
+          fields: {
+            docPriority, docRecAmt, docRecReductionPct, annualFundingR01,
+            annualOrMyf, budgetCategories, docNciSelection, justificationText
+          },
+          files: [...this.justificationFiles],
+          fileError: this.justificationFileError,
+          deleteDocumentIds: [...this.stagedDeleteDocumentIds]
+        };
+      }
+      this.clearDoNotPayDependentFields();
+    } else if (isPayDecision(this.formModel.docDecision, this.decisionOptions) && this.doNotPaySnapshot) {
+      Object.assign(this.formModel, this.doNotPaySnapshot.fields);
+      this.justificationFiles = this.doNotPaySnapshot.files;
+      this.justificationFileError = this.doNotPaySnapshot.fileError;
+      this.stagedDeleteDocumentIds = this.doNotPaySnapshot.deleteDocumentIds;
+      this.observedSelections = { ...this.formModel };
+      this.doNotPaySnapshot = null;
+    }
+    this.loadDocPayDefaults();
     this.updateValidationErrorsLive();
     this.cdr.detectChanges();
   }
@@ -451,6 +498,7 @@ export class GrantDetailComponent implements OnInit, OnChanges, OnDestroy {
 
   private invalidateFundingRequests(): void {
     this.editVersion++;
+    this.doNotPaySnapshot = null;
     this.cancelDocPayDefaults();
     if (this.fundingReadbackSubscription && !this.fundingReadbackSubscription.closed) {
       this.fundingReadbackSubscription.unsubscribe();
@@ -463,6 +511,9 @@ export class GrantDetailComponent implements OnInit, OnChanges, OnDestroy {
     this.pendingFundingReadback = undefined;
     this.unknownFundingReadback = undefined;
     this.fundingRefreshError = null;
+    this.justificationSaveVersion++;
+    // Stops queued files from targeting a newer grant; an in-flight write may still have committed.
+    this.justificationSaveSubscription?.unsubscribe();
     this.savingInProgress = false;
   }
 
@@ -528,13 +579,29 @@ export class GrantDetailComponent implements OnInit, OnChanges, OnDestroy {
     return technicalSupportMailto(this.propertiesService.getProperty('TECH_SUPPORT_EMAIL'));
   }
 
+  get unexpectedErrorMessage(): string {
+    return unexpectedErrorMessage(this.propertiesService.getProperty('TECH_SUPPORT_EMAIL'));
+  }
+
+  getBudgetCategoryErrorMessage(): string {
+    const error = this.grantBudgetOptions.state(this.data?.applId)?.error;
+    return error instanceof HttpErrorResponse
+      ? `${unexpectedErrorMessage(this.propertiesService.getProperty('TECH_SUPPORT_EMAIL'))} The current selection is preserved.`
+      : 'Budget Categories could not be loaded. The current selection is preserved.';
+  }
+
   private needsDocPayDefaults(): boolean {
-    return this.isEditMode && this.isDoNotPayDecisionValue(this.data?.docDecision)
+    return this.isFundingFieldsEditMode && this.isDoNotPayDecisionValue(this.data?.docDecision)
       && isPayDecision(this.formModel.docDecision, this.decisionOptions);
   }
 
+  get isFundingFieldsEditMode(): boolean {
+    return this.isEditMode && !this.nciDirector;
+  }
+
   get budgetCategoriesDisplay(): string {
-    if (this.isEditMode && this.docPayDefaults
+    if (this.isFundingFieldsEditMode && this.docFundingListCor && this.isDoNotPayDecisionSelected()) return '';
+    if (this.isFundingFieldsEditMode && this.docPayDefaults
       && this.formModel.budgetCategories === this.docPayDefaults.budgetCategories) {
       return this.docPayDefaults.budgetCategoriesName ?? this.docPayDefaults.budgetCategories;
     }
@@ -542,7 +609,8 @@ export class GrantDetailComponent implements OnInit, OnChanges, OnDestroy {
   }
 
   get annualOrMyfDisplay(): string {
-    if (this.isEditMode && this.docPayDefaults
+    if (this.isFundingFieldsEditMode && this.docFundingListCor && this.isDoNotPayDecisionSelected()) return '';
+    if (this.isFundingFieldsEditMode && this.docPayDefaults
       && this.formModel.annualOrMyf === this.docPayDefaults.annualOrMyf) {
       return this.docPayDefaults.annualOrMyfName ?? this.docPayDefaults.annualOrMyf;
     }
@@ -580,8 +648,9 @@ export class GrantDetailComponent implements OnInit, OnChanges, OnDestroy {
   }
 
   get hasSaveValidationErrors(): boolean {
-    return Object.keys(this.validateChangedValues()).length > 0 || !!this.justificationFileError
-      || this.docPayDefaultsLoading || !!this.docPayDefaultsError || !!this.pendingFundingReadback
+    return Object.keys(this.validateChangedValues()).length > 0
+      || (!this.nciDirector && (!!this.justificationFileError || this.docPayDefaultsLoading || !!this.docPayDefaultsError))
+      || !!this.pendingFundingReadback
       || !!this.fundingRecoveryState || !!this.fundingRecoveryError
       || (this.needsDocPayDefaults() && (this.docPriorityOptionsLoading || !!this.docPriorityOptionsError));
   }
@@ -700,8 +769,9 @@ export class GrantDetailComponent implements OnInit, OnChanges, OnDestroy {
   }
 
   onSave(): void {
-    if (this.savingInProgress || this.justificationFileError || this.docPayDefaultsLoading
-      || this.docPayDefaultsError || this.pendingFundingReadback || this.fundingRecoveryState
+    if (this.savingInProgress
+      || (!this.nciDirector && (this.justificationFileError || this.docPayDefaultsLoading || this.docPayDefaultsError))
+      || this.pendingFundingReadback || this.fundingRecoveryState
       || this.fundingRecoveryError || this.prioritySaveBlocked
       || (this.needsDocPayDefaults() && (this.docPriorityOptionsLoading || this.docPriorityOptionsError))) {
       return;
@@ -720,9 +790,14 @@ export class GrantDetailComponent implements OnInit, OnChanges, OnDestroy {
       this.formModel.oefiaNotes = this.data?.oefiaNotes ?? '';
     }
 
+    if (!this.nciDirector) {
+      this.formModel.nciDecision = this.data?.nciDecision ?? null;
+      this.formModel.directorNotes = this.data?.nciDirectorNotes ?? '';
+    }
+
     // Business rule: when DOC Decision is Do Not Pay, dependent funding and
     // justification fields are discarded before validation/persistence.
-    if (this.isDoNotPayDecisionSelected() && !this.isDoNotPayRestricted) {
+    if (!this.nciDirector && this.isDoNotPayDecisionSelected() && !this.isDoNotPayRestricted) {
       this.clearDoNotPayDependentFields();
     }
 
@@ -735,13 +810,25 @@ export class GrantDetailComponent implements OnInit, OnChanges, OnDestroy {
 
     this.savingInProgress = true;
     this.logger.debug('GrantDetailComponent onSave()', this.formModel, 'listId:', this.listId);
-    const { justificationText, ...fields } = this.formModel;
+    const { justificationText, directorNotes, nciDecision, ...fields } = this.formModel;
     const saveFields = this.normalizeFieldsForSave(fields as FundingSubmBulkEditFieldsDto);
-    const hasFundingFieldChanges = this.currentFundingSnapshot() !== this.initialFundingSnapshot;
+    const hasFundingFieldChanges = !this.nciDirector && this.currentFundingSnapshot() !== this.initialFundingSnapshot;
+    const hasDirectorNotesChanges = (directorNotes ?? '') !== (this.data?.nciDirectorNotes ?? '');
+    const hasNciDecisionChanges = (nciDecision || null) !== (this.data?.nciDecision || null);
+    const hasDirectorChanges = hasDirectorNotesChanges || hasNciDecisionChanges;
+    const selectedNciDecision = this.selectedNciDecision();
     const hasJustificationTextChange = (justificationText ?? '') !== this.initialJustificationText;
-    const hasJustificationChanges = this.justificationFiles.length > 0 || hasJustificationTextChange || this.stagedDeleteDocumentIds.length > 0;
+    const hasJustificationChanges = !this.nciDirector
+      && (this.justificationFiles.length > 0 || hasJustificationTextChange || this.stagedDeleteDocumentIds.length > 0);
 
-    if (!hasFundingFieldChanges && !hasJustificationChanges) {
+    if (hasDirectorChanges && !selectedNciDecision) {
+      this.savingInProgress = false;
+      this.fundingSaveError = 'Saving Director Notes or clearing an NCI Decision without a selected decision is not supported by the current API.';
+      this.cdr.detectChanges();
+      return;
+    }
+
+    if (!hasFundingFieldChanges && !hasDirectorChanges && !hasJustificationChanges) {
       this.savingInProgress = false;
       this.isEditMode = false;
       this.initialFormSnapshot = '';
@@ -753,7 +840,7 @@ export class GrantDetailComponent implements OnInit, OnChanges, OnDestroy {
       return;
     }
 
-    if (!hasFundingFieldChanges && hasJustificationChanges) {
+    if (!hasFundingFieldChanges && !hasDirectorChanges && hasJustificationChanges) {
       this.saveJustification(hasJustificationTextChange ? justificationText : undefined);
       return;
     }
@@ -812,9 +899,28 @@ export class GrantDetailComponent implements OnInit, OnChanges, OnDestroy {
       fields: saveFields,
       ...(this.needsDocPayDefaults() ? { transitionIntents: [this.provenance.intent(this.data.applId)] } : {})
     };
-    this.fundingSaveSubscription = this.fundingErrorScope.handleLocally(
-      this.fundingSubmissionsService.bulkUpdateListGrants(request, this.listId)
-    ).pipe(defaultIfEmpty(null), take(1)).subscribe({
+    let fundingFieldsSaved = false;
+    const fundingSave = hasFundingFieldChanges
+      ? this.fundingSubmissionsService.bulkUpdateListGrants(request, this.listId).pipe(
+        defaultIfEmpty(null),
+        take(1),
+        tap(count => {
+          if (count !== 1) throw new Error('The funding save returned an unexpected response.');
+          fundingFieldsSaved = true;
+        })
+      )
+      : of(1);
+    this.fundingSaveSubscription = this.fundingErrorScope.handleLocally(fundingSave.pipe(
+      concatMap(count => hasDirectorChanges
+        ? this.fundingSubmissionsService.saveNciDecisions({
+          items: [{
+            applId: readback.data.applId,
+            nciDecision: selectedNciDecision,
+            ...(hasDirectorNotesChanges ? { nciDirectorNotes: directorNotes ?? '' } : {})
+          }]
+        }, readback.listId).pipe(map(() => count))
+        : of(count))
+    )).pipe(defaultIfEmpty(null), take(1)).subscribe({
       next: count => {
         if (count !== 1) {
           this.handleFundingWriteFailure(readback, new Error('The funding save returned an unexpected response.'));
@@ -835,19 +941,24 @@ export class GrantDetailComponent implements OnInit, OnChanges, OnDestroy {
         this.pendingFundingReadback = readback;
         this.refreshSavedFunding();
       },
-      error: error => this.handleFundingWriteFailure(readback, error)
+      error: error => this.handleFundingWriteFailure(readback, error, fundingFieldsSaved)
     });
   }
 
-  private handleFundingWriteFailure(readback: FundingSaveReadback, error: unknown): void {
+  private handleFundingWriteFailure(readback: FundingSaveReadback, error: unknown, hasCompletedWrite = false): void {
     let state: FundingWriteRecoveryState | null = 'unknown';
     try {
       if (typeof error === 'object' && error !== null && 'status' in error && error.status === 409) {
         this.fundingWriteRecovery.mark(readback.listId, readback.data.applId, 'conflict');
         state = 'conflict';
       } else if (isDefiniteFundingWriteRejection(error)) {
-        this.fundingWriteRecovery.clear(readback.listId, readback.data.applId);
-        state = null;
+        if (hasCompletedWrite) {
+          this.fundingWriteRecovery.mark(readback.listId, readback.data.applId, 'conflict');
+          state = 'conflict';
+        } else {
+          this.fundingWriteRecovery.clear(readback.listId, readback.data.applId);
+          state = null;
+        }
       }
     } catch (storageError) {
       this.logger.error('Unable to update funding save recovery state', storageError);
@@ -959,50 +1070,29 @@ export class GrantDetailComponent implements OnInit, OnChanges, OnDestroy {
     return addedByGroup == null || String(addedByGroup).trim().toUpperCase() === 'OEFIA';
   }
 
-  private isDocReviewStatus(): boolean {
-    return String(this.listStatus || '').trim().toLowerCase().includes('doc review');
-  }
-
-  private isReadOnlyDocStatusForDocUser(): boolean {
-    if (this.canEditOefiaNotes()) {
-      return false;
-    }
-
+  private getGrantReviewStatusCode(): string {
     const reviewStatusCode = String(this.data?.reviewStatusCode || '').trim().toUpperCase();
-    if (reviewStatusCode) {
-      return reviewStatusCode === 'OEFIAREVIEW' || reviewStatusCode === 'DIRECTORREVIEW';
-    }
-
-    const reviewStatus = String(this.data?.reviewStatus || '').trim().toLowerCase();
-    if (reviewStatus) {
-      return reviewStatus.includes('oefia review') || reviewStatus.includes('nci director review');
-    }
-
-    const status = String(this.listStatus || '').trim().toLowerCase();
-    return status.includes('oefia review') || status.includes('nci director review');
-  }
-
-  private hasConfirmedAndLockedApproveRejectDecision(): boolean {
-    if (!this.data?.lockedDate) {
-      return false;
-    }
-
-    const nciDecision = String(this.data?.nciDecision || '').trim().toUpperCase();
-    return nciDecision === 'APPROVE' || nciDecision === 'REJECTED' || nciDecision === 'REJECT';
+    if (reviewStatusCode) return reviewStatusCode;
+    const status = String(this.data?.reviewStatus || this.listStatus || '').trim().toUpperCase()
+      .replace(/^UNDER\s+/, '').replace(/\s+/g, '');
+    return status === 'NCIDIRECTORREVIEW' ? 'DIRECTORREVIEW' : status;
   }
 
   get canEnterEditMode(): boolean {
-    // Confirmed/locked Approve/Reject director decisions are immutable.
-    if (this.hasConfirmedAndLockedApproveRejectDecision() && this.canEditOefiaNotes()) {
+    if (!this.data || this.data.lockedDate) return false;
+    if (this.isOgaLeadershipView) {
       return false;
     }
-
-    // Requirement: DOC users are read-only in OEFIA Review and NCI Director Review.
-    if (this.docFundingListCor) {
-      return !this.isReadOnlyDocStatusForDocUser();
+    if (this.nciDirector) {
+      return this.getGrantReviewStatusCode() === 'DIRECTORREVIEW';
     }
-
-    return true;
+    if (this.OEFIACertifier) {
+      return !String(this.data.nciDecision || '').trim();
+    }
+    if (this.docFundingListCor) {
+      return this.getGrantReviewStatusCode() === 'DOCREVIEW';
+    }
+    return false;
   }
 
   get canEditFundingSubmissionsSection(): boolean {
@@ -1029,8 +1119,34 @@ export class GrantDetailComponent implements OnInit, OnChanges, OnDestroy {
       && (docShouldLock || oefiaShouldLock);
   }
 
+  private selectedNciDecision(): NciDecisionItem.NciDecisionEnum | null {
+    const decision = this.formModel.nciDecision;
+    return decision === 'Approve' || decision === 'Hold' || decision === 'Rejected' ? decision : null;
+  }
+
+  get isDirectorNotesRequired(): boolean {
+    const decision = this.isEditMode && this.nciDirector ? this.formModel.nciDecision : this.data?.nciDecision;
+    return decision === 'Hold' || decision === 'Rejected';
+  }
+
+  onNciDecisionChange(): void {
+    this.provenance.recordUserEdit('nciDecision');
+    this.touchedRequiredFields.add('nciDecision');
+    this.updateValidationErrorsLive();
+    this.cdr.detectChanges();
+  }
+
   private validateChangedValues(includeUntouchedRequired = true): Record<string, string> {
     const errors: Record<string, string> = {};
+
+    if (this.nciDirector && !this.selectedNciDecision()
+      && (includeUntouchedRequired || this.touchedRequiredFields.has('nciDecision'))) {
+      errors.nciDecision = 'NCI Decision is required.';
+    }
+    if (this.nciDirector && this.isDirectorNotesRequired && !(this.formModel.directorNotes ?? '').trim()) {
+      errors.directorNotes = 'NCI Director Note is required.';
+    }
+    if (this.nciDirector) return errors;
 
     if (this.isDoNotPayRestricted && this.isDoNotPayDecisionSelected()) {
       errors.docDecision = 'Do Not Pay is not available for grants added by a DOC user.';
@@ -1052,7 +1168,7 @@ export class GrantDetailComponent implements OnInit, OnChanges, OnDestroy {
     const requiredFields = {
       budgetCategories: 'Budget Categories',
       docNciSelection: 'DOC/NCI Selection',
-      annualFundingR01: 'Two-Year Annual Funding R01 (HRHR)',
+      annualFundingR01: '2Yr R01',
       annualOrMyf: 'Annual or MYF'
     };
     for (const field of Object.keys(requiredFields)) {
@@ -1100,23 +1216,37 @@ export class GrantDetailComponent implements OnInit, OnChanges, OnDestroy {
       ? [...this.justificationFiles]
       : [undefined];
 
-    from(filesToSave).pipe(
-      concatMap((file, index) => this.fundingSubmissionsService.saveJustificationForm(
-        this.listId,
-        this.data.applId,
+    this.justificationSaveSubscription?.unsubscribe();
+    const operation = ++this.justificationSaveVersion;
+    const listId = this.listId;
+    const applId = this.data.applId;
+    const isCurrent = () => !this.destroyed && this.justificationSaveVersion === operation
+      && this.listId === listId && this.data?.applId === applId;
+    this.justificationSaveSubscription = from(filesToSave).pipe(
+      concatMap((file, index) => !isCurrent() ? EMPTY : this.fundingSubmissionsService.saveJustificationForm(
+        listId,
+        applId,
         file,
         index === 0 ? normalizedJustificationText : undefined,
         index === 0 ? deleteDocumentIds : undefined
       ).pipe(
-        tap(document => this.acknowledgeJustificationSave(file, document, index === 0, normalizedJustificationText))
+        tap(document => {
+          if (isCurrent()) {
+            this.acknowledgeJustificationSave(file, document, index === 0, normalizedJustificationText);
+          }
+        })
       ))
     ).subscribe({
       complete: () => {
+        if (!isCurrent()) return;
         this.justificationFileError = null;
         this.loadJustificationData().subscribe(refreshed => {
-          if (!refreshed) {
+          if (!isCurrent()) return;
+          if (refreshed === false || refreshed instanceof HttpErrorResponse) {
             this.savingInProgress = false;
-            this.justificationSaveError = 'Justification changes were saved, but the justification data could not be refreshed.';
+            this.justificationSaveError = refreshed instanceof HttpErrorResponse
+              ? `${unexpectedErrorMessage(this.propertiesService.getProperty('TECH_SUPPORT_EMAIL'))} Justification changes were saved, but the justification data could not be refreshed.`
+              : 'Justification changes were saved, but the justification data could not be refreshed.';
             this.cdr.detectChanges();
             return;
           }
@@ -1132,10 +1262,13 @@ export class GrantDetailComponent implements OnInit, OnChanges, OnDestroy {
         });
       },
       error: err => {
+        if (!isCurrent()) return;
         this.savingInProgress = false;
         this.justificationSaveError = this.getJustificationSaveError(err);
         this.logger.error('Justification save error', err);
-        this.loadJustificationData().subscribe(() => this.cdr.detectChanges());
+        this.loadJustificationData().subscribe(() => {
+          if (isCurrent()) this.cdr.detectChanges();
+        });
       }
     });
   }
@@ -1193,6 +1326,9 @@ export class GrantDetailComponent implements OnInit, OnChanges, OnDestroy {
         return serverMessage;
       }
     }
+    if (error instanceof HttpErrorResponse) {
+      return unexpectedErrorMessage(this.propertiesService.getProperty('TECH_SUPPORT_EMAIL'));
+    }
     return typeof response.message === 'string' && response.message.trim()
       ? response.message
       : fallback;
@@ -1215,11 +1351,34 @@ export class GrantDetailComponent implements OnInit, OnChanges, OnDestroy {
     return this.savingInProgress;
   }
 
+  // The whole save lifecycle (write, readback, Justification) owns one page-blocking token.
+  private get savingInProgress(): boolean {
+    return this.saving;
+  }
+
+  private set savingInProgress(value: boolean) {
+    this.saving = value;
+    if (value && !this.destroyed && this.saveProgressToken === null) {
+      this.saveProgressToken = this.saveProgress.begin();
+    } else if (!value && this.saveProgressToken !== null) {
+      this.saveProgress.end(this.saveProgressToken);
+      this.saveProgressToken = null;
+    }
+  }
+
+  get showSaveProgressMessages(): boolean {
+    return this.saveProgress.showProgressMessages;
+  }
+
+  get saveProgressActive(): boolean {
+    return this.saveProgress.active;
+  }
+
   get prioritySaveBlocked(): boolean {
     return !!this.priorityCoordinator?.isBlocked(this.listId, this.data?.applId);
   }
 
-  onNotesModelChange(field?: 'docNotes' | 'oefiaNotes' | 'justificationText'): void {
+  onNotesModelChange(field?: 'docNotes' | 'oefiaNotes' | 'directorNotes' | 'justificationText'): void {
     if (field) this.provenance.recordUserEdit(field);
     this.justificationSaveError = null;
     this.updateValidationErrorsLive();
@@ -1377,6 +1536,7 @@ export class GrantDetailComponent implements OnInit, OnChanges, OnDestroy {
 
   private currentSnapshot(form: GrantEditFormModel = this.formModel): string {
     return JSON.stringify({
+      nciDecision: form.nciDecision ?? null,
       docDecision: form.docDecision ?? null,
       docPriority: form.docPriority ?? null,
       docRecAmt: form.docRecAmt ?? null,
@@ -1386,6 +1546,7 @@ export class GrantDetailComponent implements OnInit, OnChanges, OnDestroy {
       budgetCategories: form.budgetCategories ?? null,
       docNotes: form.docNotes ?? '',
       oefiaNotes: form.oefiaNotes ?? '',
+      directorNotes: form.directorNotes ?? '',
       annualOrMyf: form.annualOrMyf ?? null,
       justificationText: form.justificationText ?? ''
     });
@@ -1433,6 +1594,8 @@ export class GrantDetailComponent implements OnInit, OnChanges, OnDestroy {
 
   private formModelFromGrant(grant: FundingSubmissionListGrantDto): GrantEditFormModel {
     return {
+      nciDecision: grant.nciDecision ?? null,
+      directorNotes: grant.nciDirectorNotes ?? '',
       docDecision: grant.docDecision ?? null,
       docPriority: !this.isDoNotPayDecisionValue(grant.docDecision) && grant.docPriority != null
         ? String(grant.docPriority) : null,
@@ -1537,6 +1700,7 @@ export class GrantDetailComponent implements OnInit, OnChanges, OnDestroy {
           && this.justificationFiles.every((file, index) => file === readback.files[index])
           && JSON.stringify(this.stagedDeleteDocumentIds) === JSON.stringify(readback.deleteDocumentIds);
         const persistedForm = this.formModelFromGrant(grant);
+        if (readback.outcome === 'saved') this.doNotPaySnapshot = null;
         Object.assign(this.data, grant);
         for (const field of GrantDetailComponent.FUNDING_FIELDS) {
           const changedSinceSubmit = !this.provenance.unchangedSince(field, readback.fieldVersions)
@@ -1596,9 +1760,12 @@ export class GrantDetailComponent implements OnInit, OnChanges, OnDestroy {
         this.priorityCoordinator?.endReadback(readback.listId, readback.data.applId);
         if (!this.isCurrentFundingSave(readback) || this.pendingFundingReadback !== readback) return;
         this.savingInProgress = false;
-        this.fundingRefreshError = readback.outcome === 'saved'
+        const status = readback.outcome === 'saved'
           ? 'Grant changes were saved, but the saved values could not be refreshed. Retry refresh before saving again.'
           : 'The grant could not be refreshed. Retry refresh before saving again.';
+        this.fundingRefreshError = error instanceof HttpErrorResponse
+          ? `${unexpectedErrorMessage(this.propertiesService.getProperty('TECH_SUPPORT_EMAIL'))} ${status}`
+          : status;
         this.logger.error('Failed to refresh saved grant changes', error);
         this.cdr.detectChanges();
       }
@@ -1615,7 +1782,7 @@ export class GrantDetailComponent implements OnInit, OnChanges, OnDestroy {
     this.loadJustificationData().subscribe();
   }
 
-  private loadJustificationData(): Observable<boolean> {
+  private loadJustificationData(): Observable<boolean | HttpErrorResponse> {
     if (!this.listId || !this.data?.applId) {
       this.justificationLoaded = true;
       return of(true);
@@ -1650,7 +1817,7 @@ export class GrantDetailComponent implements OnInit, OnChanges, OnDestroy {
         // Still flip the flag on error so a failed fetch never permanently disables Edit.
         this.justificationLoaded = true;
         this.cdr.detectChanges();
-        return of(false);
+        return of(err instanceof HttpErrorResponse ? err : false);
       })
     );
   }

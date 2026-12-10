@@ -1,15 +1,20 @@
 import { TestBed } from '@angular/core/testing';
-import { RouterTestingModule } from '@angular/router/testing';
+import { MsalBroadcastService } from '@azure/msal-angular';
+import { NEVER } from 'rxjs';
 import { AppComponent } from './app.component';
+import { AppTestingModule } from './testing/app-testing.module';
 
 describe('AppComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [
-        RouterTestingModule
+        AppTestingModule
       ],
       declarations: [
         AppComponent
+      ],
+      providers: [
+        { provide: MsalBroadcastService, useValue: { inProgress$: NEVER } }
       ],
     }).compileComponents();
   });
@@ -20,16 +25,9 @@ describe('AppComponent', () => {
     expect(app).toBeTruthy();
   });
 
-  it(`should have as title 'fs'`, () => {
+  it(`should have as title 'Funding Selections'`, () => {
     const fixture = TestBed.createComponent(AppComponent);
     const app = fixture.componentInstance;
-    expect(app.title).toEqual('fs');
-  });
-
-  it('should render title', () => {
-    const fixture = TestBed.createComponent(AppComponent);
-    fixture.detectChanges();
-    const compiled = fixture.nativeElement;
-    expect(compiled.querySelector('.content span').textContent).toContain('fs app is running!');
+    expect(app.title).toEqual('Funding Selections');
   });
 });

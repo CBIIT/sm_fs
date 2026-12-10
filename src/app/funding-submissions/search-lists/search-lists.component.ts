@@ -19,8 +19,10 @@ import { AppUserSessionService } from 'src/app/service/app-user-session.service'
 import { NciDecisionCellRendererComponent } from '../../table-cell-renderers/nci-decision-cell-renderer/nci-decision-cell-renderer.component';
 import { formatFundingSubmissionDate, formatNciDecision } from '../../utils/funding-submission-format';
 import { FundingRequestErrorScopeService } from '../funding-request-error-scope.service';
+import { FundingSaveProgressService } from '../funding-save-progress.service';
 import { FundingWriteRecoveryService, isDefiniteFundingWriteRejection } from '../funding-write-recovery.service';
 import { DetailPriorityCoordinator } from './detail-priority-coordinator';
+import { unexpectedErrorMessage } from '../doc-pay-defaults';
 
 declare var $: any;
 
@@ -81,6 +83,8 @@ export class SearchListsComponent implements OnInit, AfterViewInit, OnDestroy {
   documentURL = '';
 
   selectionDate = '';
+  // List whose detail-provided name has been accepted; later route hints must not replace it.
+  private acceptedSelectionDateListId: number | null = null;
   listId = 0;
   fromRoute = '';
   backLabel = 'Back to Search Results';
@@ -89,6 +93,7 @@ export class SearchListsComponent implements OnInit, AfterViewInit, OnDestroy {
   docRecommendedTotal = 0;
   saveSuccessMessage = '';
   originalAmendmentConflictMessages: string[] = [];
+  advancedDocStageRejectionMessages: string[] = [];
 
   docStatusColumns: any[][] = [];
   isCurrentStatusDraft = false;
@@ -107,6 +112,7 @@ export class SearchListsComponent implements OnInit, AfterViewInit, OnDestroy {
   sendGrantsToOefiaSuccess = false;
   sendGrantsToOefiaErrorMessage = '';
   removeGrantsErrorMessage = '';
+  bulkEditErrorMessage = '';
   removalRefreshError = '';
   removalOutcomeUnknown = false;
   unknownRemovalConfirmed = false;
@@ -218,7 +224,8 @@ export class SearchListsComponent implements OnInit, AfterViewInit, OnDestroy {
     private modalService: NgbModal,
     private dropdownLookupService: FundingSubmDropdownLookupService,
     private fundingErrorScope: FundingRequestErrorScopeService,
-    private fundingWriteRecovery: FundingWriteRecoveryService
+    private fundingWriteRecovery: FundingWriteRecoveryService,
+    readonly saveProgress: FundingSaveProgressService
   ) { }
 
   ngOnInit(): void {
@@ -247,15 +254,18 @@ export class SearchListsComponent implements OnInit, AfterViewInit, OnDestroy {
       if (params['listId']) {
         const previousListId = this.listId;
         this.listId = Number(params['listId']);
+        if (previousListId !== this.listId) {
+          this.acceptedSelectionDateListId = null;
+        }
+        this.applySelectionDateHint(params['selectionDate']);
         this.pendingSelectedApplIds = navigationState?.selectionListId === this.listId
           ? navigationState.selectedApplIds || []
           : [];
         navigationState = null;
         this.loadPendingFundingRecoveries();
         this.loadListMeta(false, previousListId !== this.listId);
-      }
-      if (params['selectionDate']) {
-        this.selectionDate = params['selectionDate'];
+      } else {
+        this.applySelectionDateHint(params['selectionDate']);
       }
       this.fromRoute = params['from'] || '';
       if (params['from'] === 'lists') {
@@ -275,6 +285,7 @@ export class SearchListsComponent implements OnInit, AfterViewInit, OnDestroy {
     if (state?.successMessage) {
       this.saveSuccessMessage = state.successMessage;
       this.originalAmendmentConflictMessages = state.originalAmendmentConflictMessages || [];
+      this.advancedDocStageRejectionMessages = state.advancedDocStageRejectionMessages || [];
       // Consume transient navigation state so browser refresh does not re-show success toast.
       history.replaceState({}, document.title);
     }
@@ -326,7 +337,9 @@ export class SearchListsComponent implements OnInit, AfterViewInit, OnDestroy {
             return;
           }
           this.logger.error(isJustification ? 'Justification PDF request failed' : 'Document PDF request failed', error);
-          this.setJustificationWarningMessage(isJustification ? 'Unable to generate the selected justification PDF.' : 'Unable to generate the selected document PDF.');
+          this.setJustificationWarningMessage(error.status === 404
+            ? (isJustification ? 'Unable to generate the selected justification PDF.' : 'Unable to generate the selected document PDF.')
+            : unexpectedErrorMessage(this.propertiesService.getProperty('TECH_SUPPORT_EMAIL')));
           this.cdr.markForCheck();
         }
       });
@@ -359,6 +372,12 @@ export class SearchListsComponent implements OnInit, AfterViewInit, OnDestroy {
       alertEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
       alertEl.focus({ preventScroll: true });
     }, 0);
+  }
+
+  private applySelectionDateHint(hint: string | undefined): void {
+    if (hint && this.acceptedSelectionDateListId !== this.listId) {
+      this.selectionDate = hint;
+    }
   }
 
   private loadListMeta(forRemoval = false, initialListLoad = false): void {
@@ -402,7 +421,8 @@ export class SearchListsComponent implements OnInit, AfterViewInit, OnDestroy {
       next: ({ detail, history }) => {
         if (this.listId !== listId || this.listMetaVersion !== version) return;
         const removal = forRemoval ? this.removalReadback : null;
-        this.selectionDate = detail.listCode || this.selectionDate;
+        this.selectionDate = detail.selectionDateName;
+        this.acceptedSelectionDateListId = listId;
         this.totalGrants = detail.totalGrants ?? 0;
         this.docRecommendedTotal = detail.totalDocRecAmt ?? 0;
         this.listStatus = detail.currentStatusDescrip;
@@ -457,7 +477,9 @@ export class SearchListsComponent implements OnInit, AfterViewInit, OnDestroy {
         if (this.listId !== listId || this.listMetaVersion !== version) return;
         this.logger.error('Failed to load list detail', err);
         if (forRemoval) {
-          this.removalRefreshError = 'The removal could not be reconciled with the list. Retry refresh before saving another grant.';
+          this.removalRefreshError = err instanceof HttpErrorResponse
+            ? `${unexpectedErrorMessage(this.propertiesService.getProperty('TECH_SUPPORT_EMAIL'))}`
+            : 'The removal could not be reconciled with the list. Retry refresh before saving another grant.';
           this.cdr.markForCheck();
         }
       }
@@ -910,7 +932,7 @@ export class SearchListsComponent implements OnInit, AfterViewInit, OnDestroy {
           defaultContent: ''
         }, // 22
         {
-          title: 'Two-Year Annual Funding R01 (HRHR)?',
+          title: '2Yr R01',
           data: 'twoYearAnnualFundingR01Flag',
           width: '160px',
           defaultContent: '',
@@ -1202,7 +1224,9 @@ export class SearchListsComponent implements OnInit, AfterViewInit, OnDestroy {
   private matchesNciTab(grant: FundingSubmissionListGrantDto): boolean {
     switch (this.selectedNciTab) {
       case 'pending':
-        return grant.nciDecision === null || grant.nciDecision === undefined;
+        return this.normalizeGrantReviewStatus(grant.reviewStatusCode || grant.reviewStatus) === 'NCI Director Review'
+          && !grant.nciDecision?.trim()
+          && grant.recusedFlag !== true;
       case 'approved':
         return grant.nciDecision === 'Approve';
       case 'hold':
@@ -1255,6 +1279,10 @@ export class SearchListsComponent implements OnInit, AfterViewInit, OnDestroy {
       }
     }
     return false;
+  }
+
+  onFundingDocumentNavigationConfirmed(): void {
+    this.discardUnsavedDetailEdits();
   }
 
   private discardUnsavedDetailEdits(): void {
@@ -1341,6 +1369,7 @@ export class SearchListsComponent implements OnInit, AfterViewInit, OnDestroy {
       this.cancelListMeta();
       // Reconcile before a later justification operation can fail without emitting `saved`.
       this.updateDocStatusCard(detail);
+      this.docRecommendedTotal = detail.totalDocRecAmt ?? 0;
     }
     if (order) this.pendingPriorityOrder = order;
     this.renderPriorityChanges(listId, detail.grants, false);
@@ -1815,7 +1844,7 @@ export class SearchListsComponent implements OnInit, AfterViewInit, OnDestroy {
       error: (err) => {
         this.logger.error('Send grants to OEFIA failed', err);
         this.sendGrantsToOefiaSuccess = false;
-        this.sendGrantsToOefiaErrorMessage = 'Unable to send grants to OEFIA right now. Please try again.';
+        this.sendGrantsToOefiaErrorMessage = unexpectedErrorMessage(this.propertiesService.getProperty('TECH_SUPPORT_EMAIL'));
       }
     });
   }
@@ -1956,7 +1985,7 @@ export class SearchListsComponent implements OnInit, AfterViewInit, OnDestroy {
       },
       error: (err) => {
         this.logger.error('Send grants by DOC failed', err);
-        this.sendGrantsToDocsErrorMessage = 'Unable to send selected DOC grants to NCI Director right now. Please try again.';
+        this.sendGrantsToDocsErrorMessage = unexpectedErrorMessage(this.propertiesService.getProperty('TECH_SUPPORT_EMAIL'));
       }
     });
   }
@@ -1987,15 +2016,13 @@ export class SearchListsComponent implements OnInit, AfterViewInit, OnDestroy {
       },
       error: (err) => {
         this.logger.error('Send list to DOCs for review failed', err);
-        this.sendGrantsToDocsErrorMessage = this.sendGrantsFlow === 'byDoc'
-          ? 'Unable to send selected DOC grants to NCI Director right now. Please try again.'
-          : 'Unable to send the list to DOCs right now. Please try again.';
+        this.sendGrantsToDocsErrorMessage = unexpectedErrorMessage(this.propertiesService.getProperty('TECH_SUPPORT_EMAIL'));
       }
     });
   }
 
   onBulkEditClick(): void {
-    if (!this.canBulkEditByStatus) {
+    if (!this.validateBulkEditSelection()) {
       return;
     }
     this.executeWithUnsavedGuard(() => this.onBulkEdit());
@@ -2086,6 +2113,7 @@ export class SearchListsComponent implements OnInit, AfterViewInit, OnDestroy {
         this.saveSuccessMessage = grantsRemoved > 0
           ? 'Success! The selected grant(s) have been removed from this list.' : '';
         this.originalAmendmentConflictMessages = [];
+        this.advancedDocStageRejectionMessages = [];
         this.setBlockedGrantNumbers(result?.blockedGrantNumbers ?? []);
         this.selectedRows.clear();
         this.removeModalRef?.close();
@@ -2122,7 +2150,7 @@ export class SearchListsComponent implements OnInit, AfterViewInit, OnDestroy {
     return error?.error?.errorMessage
       || error?.error?.message
       || error?.message
-      || 'Unable to remove grants from the list.';
+      || unexpectedErrorMessage(this.propertiesService.getProperty('TECH_SUPPORT_EMAIL'));
   }
 
   private getRemoveGrantsConflictError(error: any): string {
@@ -2157,7 +2185,7 @@ export class SearchListsComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   onBulkEdit(): void {
-    if (!this.canBulkEditByStatus) {
+    if (!this.validateBulkEditSelection()) {
       return;
     }
     const grants = Array.from(this.selectedRows.values());
@@ -2174,48 +2202,37 @@ export class SearchListsComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   get canBulkEditByStatus(): boolean {
-    if (!this.isDocOnlyUser()) {
-      return true;
-    }
-
-    const listReviewStatus = this.getListReviewStatusForBulkEdit();
-    return listReviewStatus !== 'OEFIA Review' && listReviewStatus !== 'NCI Director Review';
+    return this.getIneligibleBulkEditGrants().length === 0;
   }
 
   get canBulkEdit(): boolean {
-    return this.canBulkEditByStatus && this.selectedRows.size > 0;
+    return this.selectedRows.size > 0;
   }
 
   get bulkEditTooltipMessage(): string {
-    if (!this.canBulkEditByStatus) {
-      return 'Bulk Edit is unavailable because the list status is OEFIA Review or NCI Director Review.';
-    }
     return 'Select at least one grant to bulk edit.';
   }
 
-  private getListReviewStatusForBulkEdit(): string {
-    const fromListStatus = this.normalizeListReviewStatus(this.listStatus);
-    if (fromListStatus) {
-      return fromListStatus;
-    }
-    return this.currentReviewStatus;
+  private getIneligibleBulkEditGrants(): FundingSubmissionListGrantDto[] {
+    return Array.from(this.selectedRows.values())
+      .map(selected => this.cachedGrants.find(grant => Number(grant.applId) === Number(selected.applId)) || selected)
+      .filter(grant => {
+        if (this.isNciDirector) return !!grant.lockedDate;
+        if (this.isOEFIACerifier) return !!String(grant.nciDecision || '').trim();
+        if (!this.isDocOnlyUser()) return false;
+        const statusCode = String(grant.reviewStatusCode || '').trim().toUpperCase();
+        return statusCode
+          ? statusCode !== 'DOCREVIEW'
+          : this.normalizeGrantReviewStatus(grant.reviewStatus) !== 'DOC Review';
+      });
   }
 
-  private normalizeListReviewStatus(status: string | null | undefined): string {
-    const normalized = String(status || '').trim().toLowerCase();
-    if (!normalized) {
-      return '';
-    }
-    if (normalized.includes('doc')) {
-      return 'DOC Review';
-    }
-    if (normalized.includes('oefia')) {
-      return 'OEFIA Review';
-    }
-    if (normalized.includes('director')) {
-      return 'NCI Director Review';
-    }
-    return '';
+  private validateBulkEditSelection(): boolean {
+    const ineligibleGrants = this.getIneligibleBulkEditGrants();
+    this.bulkEditErrorMessage = ineligibleGrants.length
+      ? `The following grant application(s) ${ineligibleGrants.map(grant => grant.grantNumber).join(', ')} are not eligible for bulk edit. Please remove these grants from your selection and click the "Bulk Edit" button again.`
+      : '';
+    return this.selectedRows.size > 0 && ineligibleGrants.length === 0;
   }
 
   onAddGrantsToList(): void {
