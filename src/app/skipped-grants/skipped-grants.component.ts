@@ -1,5 +1,7 @@
 import { Component, Input, OnInit } from '@angular/core';
-import { Options } from 'select2';
+import { inject } from '@angular/core';
+import { DropdownSearchService } from '../service/dropdown-search.service';
+
 import { RequestModel } from '../model/request/request-model';
 import { NGXLogger } from 'ngx-logger';
 import { ControlContainer, NgForm } from '@angular/forms';
@@ -18,13 +20,17 @@ import { openNewWindow } from '../utils/utils';
   viewProviders: [{ provide: ControlContainer, useExisting: NgForm }]
 })
 export class SkippedGrantsComponent implements OnInit {
+  private readonly dropdownSearch = inject(DropdownSearchService).createSearch('grants', data =>
+    data.map(grant => ({ id: grant.skipFullGrantNum, text: grant.skipFullGrantNum })));
+  readonly searchTerms = this.dropdownSearch.terms;
+  readonly searchOptions$ = this.dropdownSearch.items$;
   dummy: string;
   order = 1;
   @Input() parentForm: NgForm;
   @Input() readOnly = false;
 
   _selectedValue: string;
-  options: Options;
+
   skipGrants: Array<string> = new Array<string>();
   skipGrantsDto: Array<FundingRequestSkipDto> = new Array<FundingRequestSkipDto>();
   grants: Array<string>;
@@ -39,39 +45,7 @@ export class SkippedGrantsComponent implements OnInit {
 
   ngOnInit(): void {
     this.skipGrantsDto = this.requestModel.requestDto.skipRequests || new Array<FundingRequestSkipDto>();
-    this.options = {
-      allowClear: true,
-      minimumInputLength: 2,
-      closeOnSelect: true,
-      placeholder: '',
-      language: {
-        inputTooShort(): string {
-          return '';
-        }
-      },
-      ajax: {
-        url: '/i2efsws/api/v1/fs/lookup/funding-requests/skip-grants/',
-        delay: 500,
-        type: 'GET',
-        data(params): any {
-          return {
-            term: params.term
-          };
-        },
-        processResults(data): any {
-          this.payload = data;
-          return {
-            results: $.map(data, sg => {
-              return {
-                id: sg.skipFullGrantNum,
-                text: sg.skipFullGrantNum,
-                payload: sg
-              };
-            })
-          };
-        }
-      }
-    };
+
   }
 
   get selectedValue(): string {

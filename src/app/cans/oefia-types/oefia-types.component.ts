@@ -2,7 +2,7 @@ import { AfterViewInit, Component, EventEmitter, Input, OnInit, Output } from '@
 import { NGXLogger } from 'ngx-logger';
 import { CanManagementService } from '../can-management.service';
 import { OefiaCodingDto } from '@cbiit/i2efsws-lib';
-import { Select2OptionData } from 'ng-select2';
+import { DropdownOption } from '../../shared/dropdown-option';
 import { FundingRequestFundsSrcDto } from '@cbiit/i2efsws-lib/model/fundingRequestFundsSrcDto';
 import { RequestModel } from '../../model/request/request-model';
 
@@ -26,7 +26,7 @@ export class OefiaTypesComponent implements OnInit, AfterViewInit {
   }
 
   @Output() selectedValueChange = new EventEmitter<number>();
-  data: Select2OptionData[];
+  data: DropdownOption[];
 
   set selectedValue(value: number) {
     this._selectedValue = value;

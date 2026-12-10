@@ -3,7 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { of } from 'rxjs';
 import { FormsModule } from '@angular/forms';
-import { NgSelect2Module } from 'ng-select2';
+import { NgSelectComponent, NgSelectModule } from '@ng-select/ng-select';
 import { LookupsControllerService } from '@cbiit/i2ecommonws-lib';
 import { NGXLogger } from 'ngx-logger';
 
@@ -31,7 +31,7 @@ describe('DocSelectComponent', () => {
     loggerSpy = jasmine.createSpyObj('NGXLogger', ['info', 'error', 'warn', 'debug']);
 
     await TestBed.configureTestingModule({
-      imports: [FormsModule, NgSelect2Module],
+      imports: [FormsModule, NgSelectModule],
       declarations: [DocSelectComponent, DocSelectHostComponent],
       providers: [
         { provide: LookupsControllerService, useValue: lookupsControllerServiceSpy },
@@ -54,5 +54,27 @@ describe('DocSelectComponent', () => {
     fixture.detectChanges();
     expect(lookupsControllerServiceSpy.getNciDocs).toHaveBeenCalled();
     expect(component.docs).toEqual(mockDocs);
+  });
+
+  it('uses single-select mode and displays an existing array selection', async () => {
+    component.maxSelection = 1;
+    component.selectedValue = ['DCP'];
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const select: NgSelectComponent = fixture.debugElement.query(By.directive(NgSelectComponent)).componentInstance;
+    expect(select.multiple).toBeFalse();
+    expect(component.dropdownValue).toBe('DCP');
+    expect(fixture.nativeElement.querySelector('.ng-value-label').textContent).toContain('DCP');
+  });
+
+  it('preserves multiple selections and applies the configured selection limit', () => {
+    component.maxSelection = 2;
+    component.selectedValue = ['DCP', 'DCTD'];
+    fixture.detectChanges();
+    const select: NgSelectComponent = fixture.debugElement.query(By.directive(NgSelectComponent)).componentInstance;
+    expect(select.multiple).toBeTrue();
+    expect(select.maxSelectedItems).toBe(2);
+    expect(component.dropdownValue).toEqual(['DCP', 'DCTD']);
   });
 });

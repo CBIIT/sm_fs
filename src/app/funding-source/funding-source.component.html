@@ -1,17 +1,15 @@
 <label for="fs-select-1">{{ label }} <a href="#" (click)="openFsDetails()"><i
   class="fas fa-question-circle more-info"></i></a></label>
 
-<ng-select2
-  id="fs-select-1"
+<ng-select appDropdown
+  labelForId="fs-select-1"
   name="fundingSourceSelect"
   #fundingSourceSelect="ngModel"
   [(ngModel)]="selectedValue"
-  [allowClear]="false"
-  [options]="options"
+  [clearable]="false"
   [required]="true">
-  <option></option>
-  <option *ngFor="let source of availableFundingSources()" [value]="source.fundingSourceId">{{source.fundingSourceName}}</option>
-</ng-select2>
+  <ng-option *ngFor="let source of availableFundingSources()" [value]="source.fundingSourceId">{{source.fundingSourceName}}</ng-option>
+</ng-select>
 <div
   class="text-danger mt-1"
   *ngIf="!fundingSourceSelect.valid && (fundingSourceSelect.touched || fundingSourceSelect.dirty || parentForm?.submitted)">

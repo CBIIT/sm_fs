@@ -4,8 +4,8 @@ import { SearchCriteria } from '../search-criteria';
 import { NGXLogger } from 'ngx-logger';
 import { AppUserSessionService } from "../../service/app-user-session.service";
 import { NgForm } from "@angular/forms";
-import { Select2OptionData } from "ng-select2";
-import { Options } from "select2";
+import { DropdownOption } from '../../shared/dropdown-option';
+
 import { SearchModel } from "../model/search-model";
 import { ActivatedRoute } from "@angular/router";
 import { getCurrentFiscalYear } from '../../utils/utils';
@@ -55,8 +55,8 @@ export class SearchFilterComponent implements OnInit, AfterViewInit {
   get searchType() { return this._searchType; }
 
   //TODO - get this list from the server
-  requestTypeList: Array<Select2OptionData> = [];
-  requestStatusList: Array<Select2OptionData> = [
+  requestTypeList: Array<DropdownOption> = [];
+  requestStatusList: Array<DropdownOption> = [
     { id: 'CANCELLED', text: 'Cancelled'},
     { id: 'COMPLETED', text: 'Completed'},
     { id: 'DRAFT', text: 'Draft'},
@@ -68,15 +68,12 @@ export class SearchFilterComponent implements OnInit, AfterViewInit {
     { id: 'WITHDRAWN', text: 'Withdrawn'}
   ] ;
 
-  statusOptions: Options = {
-    multiple: true,
-    allowClear: true
-  };
+
 
   // Paylist related fields
-  fiscalYearList: Select2OptionData[] = [];
-  ncabList: Select2OptionData[] = [];
-  costCenterList: Select2OptionData[] = [];
+  fiscalYearList: DropdownOption[] = [];
+  ncabList: DropdownOption[] = [];
+  costCenterList: DropdownOption[] = [];
 
   // Pending Approval flag
   isFundingRequestPendingApproval: boolean;

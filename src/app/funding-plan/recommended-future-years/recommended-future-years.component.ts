@@ -1,5 +1,5 @@
 import { Component, Input, OnInit } from '@angular/core';
-import { Select2OptionData } from 'ng-select2';
+import { DropdownOption } from '../../shared/dropdown-option';
 import { PlanManagementService } from '../service/plan-management.service';
 import { NGXLogger } from 'ngx-logger';
 import { ControlContainer, NgForm } from '@angular/forms';
@@ -17,7 +17,7 @@ export class RecommendedFutureYearsComponent implements OnInit {
   @Input() parentForm: NgForm;
 
   selectedValue: number;
-  data: Select2OptionData[] = [
+  data: DropdownOption[] = [
     { id: '0', text: '0' },
     { id: '1', text: '1' },
     { id: '2', text: '2' },

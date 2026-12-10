@@ -1,5 +1,5 @@
 import { ChangeDetectorRef, Component, Input, OnDestroy, OnInit } from '@angular/core';
-import { Options } from 'select2';
+
 import { CdkDragDrop, moveItemInArray } from '@angular/cdk/drag-drop';
 import { NGXLogger } from 'ngx-logger';
 import { RequestModel } from 'src/app/model/request/request-model';
@@ -19,7 +19,7 @@ export class ApproverListComponent implements OnInit, OnDestroy {
   @Input() readonly = false;
   @Input() terminalRequest = false;
 
-  options: Options;
+
 
   previousApprovers: FundingReqApproversDto[];
   pendingApprovers: FundingReqApproversDto[];

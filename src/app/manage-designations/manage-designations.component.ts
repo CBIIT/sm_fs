@@ -1,4 +1,6 @@
 import { AfterViewInit, Component, OnDestroy, OnInit, ViewChild } from '@angular/core';
+import { inject } from '@angular/core';
+import { DropdownSearchService } from '../service/dropdown-search.service';
 import { NgbCalendar, NgbDate, NgbDateParserFormatter, NgbDateStruct, NgbModal } from '@ng-bootstrap/ng-bootstrap';
 import { DatepickerFormatter } from '@cbiit/i2ecui-lib';
 import { NGXLogger } from 'ngx-logger';
@@ -13,7 +15,7 @@ import {
 } from './designee-action-cell-renderer/designee-action-cell-renderer.component';
 import { EditDesigneeModalComponent } from './edit-designee-modal/edit-designee-modal.component';
 import { FundingRequestPermDelDto } from '@cbiit/i2efsws-lib/model/fundingRequestPermDelDto';
-import { Options } from 'select2';
+
 import { ConfirmDeleteModalComponent } from './confirm-delete-modal/confirm-delete-modal.component';
 
 @Component({
@@ -25,6 +27,10 @@ import { ConfirmDeleteModalComponent } from './confirm-delete-modal/confirm-dele
   ]
 })
 export class ManageDesignationsComponent implements OnInit, AfterViewInit, OnDestroy {
+  private readonly dropdownSearch = inject(DropdownSearchService).createSearch('designees', data =>
+    this.designeeOptionsFromResults(data).results);
+  readonly searchTerms = this.dropdownSearch.terms;
+  readonly searchOptions$ = this.dropdownSearch.items$;
 
   constructor(private logger: NGXLogger,
               private calendar: NgbCalendar,
@@ -48,17 +54,8 @@ export class ManageDesignationsComponent implements OnInit, AfterViewInit, OnDes
   dtTrigger: Subject<any> = new Subject();
   dtOptions: any = {};
   dtData: FundingRequestPermDelDto[] = [];
-  nameSelect2Options: Options;
-  ng2Options: Options = {
-    minimumInputLength: 2,
-    closeOnSelect: true,
-    placeholder: 'Enter Last Name, First Name',
-    language: {
-      inputTooShort(): string {
-        return '';
-      }
-    }
-  };
+
+
 
   errInactiveDesignees = false;
   successManageDesigneesMsg = '';
@@ -66,35 +63,10 @@ export class ManageDesignationsComponent implements OnInit, AfterViewInit, OnDes
 
   ngOnInit(): void {
 
-    this.nameSelect2Options = {
-      allowClear: true,
-      minimumInputLength: 2,
-      closeOnSelect: true,
-      placeholder: 'Enter Last Name, First Name',
-      language: {
-        inputTooShort(): string {
-          return '';
-        }
-      },
-      ajax: {
-        url: '/i2efsws/api/v1/fs/lookup/funding-request/available-designees/',
-        delay: 500,
-        type: 'GET',
-        data(params): any {
-          return { term: params.term };
-        },
-        processResults: this.select2processResults.bind(this),
-        // TODO - error handling
-        error: (error) => {
-          if (error.responseText) {  // response is undefined if ajax call was aborted
-            console.error(error);
-          }
-        }
-      }
-    };
+
   }
 
-  private select2processResults(data: any): any {
+  private designeeOptionsFromResults(data: any): any {
     const results = $.map(data , entry => {
       return {
         id: entry.nciLdapCn,

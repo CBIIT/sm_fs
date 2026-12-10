@@ -1,10 +1,10 @@
 <label for="ni-select-1">Is this application from a New Investigator?<span class="optional"> (optional)</span></label>
 
-<ng-select2
-  id="ni-select-1"
+<ng-select appDropdown
+  labelForId="ni-select-1"
   name="newInvestigator"
   #newInvestigator="ngModel"
   [(ngModel)]="model.requestDto.financialInfoDto.newInvestigatorFlag"
-  [allowClear]="true"
-  [data]="data">
-</ng-select2>
+  [clearable]="true"
+  bindLabel="text" bindValue="id" [items]="data">
+</ng-select>

@@ -2,7 +2,7 @@ import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { map, shareReplay } from 'rxjs/operators';
-import { Select2OptionData } from 'ng-select2';
+import { DropdownOption } from '../shared/dropdown-option';
 import { SelectionDateCodeDto } from '@cbiit/i2efsws-lib';
 
 /** Raw JSON shape returned by the backend lookup endpoints (mirrors SelectionDateCodeDto). */
@@ -12,8 +12,8 @@ interface LookupCodeDto {
   description?: string;
 }
 
-export function mapLookupOptions(rows: Array<{ code?: string; name?: string }>): Select2OptionData[] {
-  return rows.map(row => ({ id: row.code, text: row.name } as Select2OptionData));
+export function mapLookupOptions(rows: Array<{ code?: string; name?: string }>): DropdownOption[] {
+  return rows.map(row => ({ id: row.code, text: row.name } as DropdownOption));
 }
 
 
@@ -42,11 +42,11 @@ export class FundingSubmDropdownLookupService {
 
   private readonly basePath = '/i2efsws/api/v1/funding-submissions';
 
-  private budgetCategories$: Observable<Select2OptionData[]>;
-  private docDecisions$: Observable<Select2OptionData[]>;
-  private docNciSelections$: Observable<Select2OptionData[]>;
-  private annualFundingR01Options$: Observable<Select2OptionData[]>;
-  private annualOrMyfOptions$: Observable<Select2OptionData[]>;
+  private budgetCategories$: Observable<DropdownOption[]>;
+  private docDecisions$: Observable<DropdownOption[]>;
+  private docNciSelections$: Observable<DropdownOption[]>;
+  private annualFundingR01Options$: Observable<DropdownOption[]>;
+  private annualOrMyfOptions$: Observable<DropdownOption[]>;
 
   constructor(private http: HttpClient) {}
 
@@ -54,42 +54,42 @@ export class FundingSubmDropdownLookupService {
     return this.http.get<SelectionDateCodeDto[]>(`${this.basePath}/selection-dates/add-grants`);
   }
 
-  getBudgetCategories(): Observable<Select2OptionData[]> {
+  getBudgetCategories(): Observable<DropdownOption[]> {
     if (!this.budgetCategories$) {
-      this.budgetCategories$ = this.fetchAsSelect2Options(`${this.basePath}/budget-categories`);
+      this.budgetCategories$ = this.fetchAsDropdownOptions(`${this.basePath}/budget-categories`);
     }
     return this.budgetCategories$;
   }
 
-  getDocDecisions(): Observable<Select2OptionData[]> {
+  getDocDecisions(): Observable<DropdownOption[]> {
     if (!this.docDecisions$) {
-      this.docDecisions$ = this.fetchAsSelect2Options(`${this.basePath}/doc-decisions`);
+      this.docDecisions$ = this.fetchAsDropdownOptions(`${this.basePath}/doc-decisions`);
     }
     return this.docDecisions$;
   }
 
-  getDocNciSelections(): Observable<Select2OptionData[]> {
+  getDocNciSelections(): Observable<DropdownOption[]> {
     if (!this.docNciSelections$) {
-      this.docNciSelections$ = this.fetchAsSelect2Options(`${this.basePath}/doc-nci-selections`);
+      this.docNciSelections$ = this.fetchAsDropdownOptions(`${this.basePath}/doc-nci-selections`);
     }
     return this.docNciSelections$;
   }
 
-  getAnnualFundingR01Options(): Observable<Select2OptionData[]> {
+  getAnnualFundingR01Options(): Observable<DropdownOption[]> {
     if (!this.annualFundingR01Options$) {
-      this.annualFundingR01Options$ = this.fetchAsSelect2Options(`${this.basePath}/annual-funding-r01-options`);
+      this.annualFundingR01Options$ = this.fetchAsDropdownOptions(`${this.basePath}/annual-funding-r01-options`);
     }
     return this.annualFundingR01Options$;
   }
 
-  getAnnualOrMyfOptions(): Observable<Select2OptionData[]> {
+  getAnnualOrMyfOptions(): Observable<DropdownOption[]> {
     if (!this.annualOrMyfOptions$) {
-      this.annualOrMyfOptions$ = this.fetchAsSelect2Options(`${this.basePath}/annual-or-myf-options`);
+      this.annualOrMyfOptions$ = this.fetchAsDropdownOptions(`${this.basePath}/annual-or-myf-options`);
     }
     return this.annualOrMyfOptions$;
   }
 
-  private fetchAsSelect2Options(url: string): Observable<Select2OptionData[]> {
+  private fetchAsDropdownOptions(url: string): Observable<DropdownOption[]> {
     return this.http.get<LookupCodeDto[]>(url).pipe(
       map(mapLookupOptions),
       // Cache per lookup for the app's lifetime — shared across Individual Edit and Bulk Edit

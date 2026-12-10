@@ -1,7 +1,7 @@
 import { Component, Input, OnInit, ViewChild } from '@angular/core';
 import { ControlContainer, NgForm, NgModel } from '@angular/forms';
-import { Select2OptionData } from 'ng-select2';
-import { Options } from 'select2';
+import { DropdownOption } from '../../../shared/dropdown-option';
+
 import { NGXLogger } from 'ngx-logger';
 import { FsLookupControllerService } from '@cbiit/i2efsws-lib';
 
@@ -20,8 +20,8 @@ export class SearchFundingRequestDocComponent implements OnInit {
 
   @ViewChild('fundingRequestDoc') frTypeControl: NgModel;
 
-  data: Array<Select2OptionData> = [];
-  options: Options = {};
+  data: Array<DropdownOption> = [];
+
 
   constructor(private logger: NGXLogger,
               private fsLookupControllerService: FsLookupControllerService) {
@@ -30,7 +30,7 @@ export class SearchFundingRequestDocComponent implements OnInit {
   ngOnInit(): void {
     this.fsLookupControllerService.getRequestDocs().subscribe(
       result => {
-        const dropdownList: Array<Select2OptionData> = [];
+        const dropdownList: Array<DropdownOption> = [];
         for (const entry of result) {
           dropdownList.push({
             id: entry.abbr, text: entry.abbr + ' - ' + entry.description

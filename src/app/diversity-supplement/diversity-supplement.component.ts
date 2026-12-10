@@ -1,7 +1,7 @@
 import { Component, Input, OnInit } from '@angular/core';
 import { RequestModel } from '../model/request/request-model';
 import { ControlContainer, NgForm } from '@angular/forms';
-import { Select2OptionData } from 'ng-select2';
+import { DropdownOption } from '../shared/dropdown-option';
 
 @Component({
   selector: 'app-diversity-supplement',
@@ -11,7 +11,7 @@ import { Select2OptionData } from 'ng-select2';
 })
 export class DiversitySupplementComponent implements OnInit {
   @Input() parentForm: NgForm;
-  data: Array<Select2OptionData>;
+  data: Array<DropdownOption>;
 
   constructor(public requestModel: RequestModel) {
     this.data = [];

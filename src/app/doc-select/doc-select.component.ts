@@ -1,6 +1,5 @@
 import { Component, EventEmitter, Input, OnInit, Output } from "@angular/core";
 import { ControlContainer, NgForm } from "@angular/forms";
-import { Options } from "select2";
 import { LookupsControllerService } from "@cbiit/i2ecommonws-lib";
 import { NGXLogger } from "ngx-logger";
 
@@ -17,7 +16,6 @@ export class DocSelectComponent implements OnInit {
   @Input() maxSelection = -1;
 
   public docs: any[] = [];
-  public options: Options;
 
   @Input()
   get selectedValue(): string[] {
@@ -33,17 +31,17 @@ export class DocSelectComponent implements OnInit {
 
   private _selectedValue: string[] = [];
 
+  get dropdownValue(): string | string[] {
+    const value = this.selectedValue;
+    return Number(this.maxSelection) === 1
+      ? (Array.isArray(value) ? value[0] ?? null : value)
+      : (Array.isArray(value) ? value : value ? [value] : []);
+  }
+
   constructor(private lookupsControllerService: LookupsControllerService, private logger: NGXLogger) {
   }
 
   ngOnInit(): void {
-    this.options = {};
-    const multi = (Number(this.maxSelection) !== Number(1));
-    this.options.multiple = multi;
-    if (multi && this.maxSelection !== -1) {
-      this.options.maximumSelectionLength = this.maxSelection;
-    }
-
     this.lookupsControllerService.getNciDocs().subscribe(
       result => {
         this.docs = result;

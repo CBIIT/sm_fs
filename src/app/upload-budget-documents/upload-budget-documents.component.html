@@ -26,12 +26,11 @@
     <div class="col-lg-5">
         <div class="form-group">
             <label for="type">Doc Type</label>
-            <ng-select2 id="type" [(ngModel)]="selectedDocType" [allowClear]="true"
+            <ng-select appDropdown labelForId="type" [(ngModel)]="selectedDocType" [clearable]="true"
                 (ngModelChange)="onDocTypeChange($event)">
-                <option></option>
-                <option *ngFor="let docType of docTypes | async" [value]="docType"> {{docType}}
-                </option>
-            </ng-select2>
+                <ng-option *ngFor="let docType of docTypes | async" [value]="docType"> {{docType}}
+                </ng-option>
+            </ng-select>
         </div>
     </div>
     <div class="col-lg-5">

@@ -1,11 +1,13 @@
 <div class="form-group">
   <label [for]="name">{{ label }}</label>
-  <ng-select2
-    [id]="name"
+  <ng-select
+    [labelForId]="name"
     [name]="name"
-    [(ngModel)]="selectedValue"
-    [options]="options">
-    <option></option>
-    <option *ngFor="let doc of docs" [value]="doc.abbreviation" [selected]="isSelected(doc.abbreviation)"> {{doc.abbreviation}} - {{doc.description}}</option>
-  </ng-select2>
+    [ngModel]="dropdownValue"
+    (ngModelChange)="selectedValue = $event"
+    [multiple]="maxSelection != 1"
+    [maxSelectedItems]="maxSelection > 1 ? maxSelection : undefined"
+    [clearable]="false">
+    <ng-option *ngFor="let doc of docs" [value]="doc.abbreviation">{{doc.abbreviation}} - {{doc.description}}</ng-option>
+  </ng-select>
 </div>

@@ -1,5 +1,5 @@
 import { Component, EventEmitter, Input, OnInit, Output } from '@angular/core';
-import { Select2OptionData } from 'ng-select2';
+import { DropdownOption } from '../../shared/dropdown-option';
 import { NGXLogger } from 'ngx-logger';
 import { FsPlanControllerService } from '@cbiit/i2efsws-lib';
 import { PlanManagementService } from '../service/plan-management.service';
@@ -21,8 +21,8 @@ export class FpFundingSourceComponent implements OnInit {
   @Input() required = false;
   @Output() sourceChangedEvent = new EventEmitter<{ oldSource: number, newSource: number, newName: string }>();
   dummy: string = null;
-  data: Select2OptionData[] = [];
-  allSources: Select2OptionData[] = [];
+  data: DropdownOption[] = [];
+  allSources: DropdownOption[] = [];
   private _selectedValue: number = null;
   fy: number;
   rfaPaNumber: string;
@@ -114,7 +114,7 @@ export class FpFundingSourceComponent implements OnInit {
     if (!pd || !ca || !this.rfaPaNumber) {
       return;
     }
-    const tmp: Select2OptionData[] = [];
+    const tmp: DropdownOption[] = [];
     this.planControllerService.getFundingPlanFundingSources(this.rfaPaNumber, pd, ca, this.fy).subscribe(result => {
       this.planCoordinatorService.fundingSourceListEmitter.next(result);
       this.fundingSourceDetailsMap = new Map(result.map(item => [item.fundingSourceId, item]));

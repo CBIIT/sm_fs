@@ -1687,7 +1687,7 @@ describe('SearchListsComponent — unsaved-changes warning trigger coverage (FS-
     });
   });
 
-  describe('horizontal drag-scroll Select2 clickability (FS-2262)', () => {
+  describe('horizontal drag-scroll ng-select clickability (FS-2262)', () => {
     function bindDragScrollFixture() {
       const host = document.createElement('div');
       const scrollBody = document.createElement('div');
@@ -1776,22 +1776,22 @@ describe('SearchListsComponent — unsaved-changes warning trigger coverage (FS-
       host.remove();
     });
 
-    it('ignores pointer-down on rendered Select2 elements instead of starting drag-scroll', () => {
+    it('ignores pointer-down on rendered ng-select elements instead of starting drag-scroll', () => {
       const { host, scrollBody } = bindDragScrollFixture();
-      const select2 = document.createElement('span');
-      select2.className = 'select2 select2-container';
+      const dropdown = document.createElement('span');
+      dropdown.className = 'ng-select ng-select-container';
       const selection = document.createElement('span');
-      selection.className = 'select2-selection';
+      selection.className = 'ng-select-container';
       const rendered = document.createElement('span');
-      rendered.className = 'select2-selection__rendered';
+      rendered.className = 'ng-value-container';
       const arrow = document.createElement('span');
-      arrow.className = 'select2-selection__arrow';
+      arrow.className = 'ng-arrow-wrapper';
       selection.appendChild(rendered);
       selection.appendChild(arrow);
-      select2.appendChild(selection);
-      scrollBody.appendChild(select2);
+      dropdown.appendChild(selection);
+      scrollBody.appendChild(dropdown);
 
-      [select2, selection, rendered, arrow].forEach(target => {
+      [dropdown, selection, rendered, arrow].forEach(target => {
         (host as any).setPointerCapture.calls.reset();
         const event = pointerDown(target);
 

@@ -344,16 +344,16 @@
               <div class="col-lg-6" *ngIf="isPayType4">
                 <div class="form-group">
                   <label for="thx_1138">Program Recommended Future Years:</label>
-                  <ng-select2
-                    id="thx_1138"
-                    [allowClear]="true"
-                    [data]="recommendedFutureYearsData"
+                  <ng-select appDropdown
+                    labelForId="thx_1138"
+                    [clearable]="true"
+                    bindLabel="text" bindValue="id" [items]="recommendedFutureYearsData"
                     [(ngModel)]="recommendedFutureYears"
                     (ngModelChange)="prepareType4LineItem()"
                     [name]="'recommendedFutureYears'"
                     #rfy="ngModel"
                     [required]="true">
-                  </ng-select2>
+                  </ng-select>
                   <div
                     class="text-danger mt-1"
                     *ngIf="(rfy.touched || prcForm.submitted) && rfy.errors?.required">

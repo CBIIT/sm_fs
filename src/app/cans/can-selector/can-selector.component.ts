@@ -2,7 +2,7 @@ import { Component, Input, OnInit, ViewChild } from '@angular/core';
 import { CanManagementService } from '../can-management.service';
 import { NGXLogger } from 'ngx-logger';
 import { CanCcxDto } from '@cbiit/i2efsws-lib';
-import { Select2OptionData } from 'ng-select2';
+import { DropdownOption } from '../../shared/dropdown-option';
 import { RequestModel } from '../../model/request/request-model';
 import { NgForm } from '@angular/forms';
 
@@ -21,7 +21,7 @@ export class CanSelectorComponent implements OnInit {
   selectedCanData: CanCcxDto;
   defaultCans: CanCcxDto[];
   projectedCan: CanCcxDto;
-  data: Array<Select2OptionData>;
+  data: Array<DropdownOption>;
 
   @Input() index = 0;
   @Input() nciSourceFlag = '';
@@ -83,7 +83,7 @@ export class CanSelectorComponent implements OnInit {
     this.logger.info(`initializeDefaultCans(${extraCan}, ${this.nciSourceFlag})`);
     this.canService.getDefaultCansWithExtra(this.nciSourceFlag, extraCan || null).subscribe(result => {
       this.defaultCans = result;
-      this.data = new Array<Select2OptionData>();
+      this.data = new Array<DropdownOption>();
       result.forEach(r => {
         this.data.push({ id: r.can, text: r.can + ' | ' + r.canDescrip, additional: r });
       });
@@ -96,11 +96,11 @@ export class CanSelectorComponent implements OnInit {
     if (this.projectedCan && this.projectedCan.can && this.projectedCan.canDescrip) {
       const tmp = this.data.filter(e => e.id === this.projectedCan.can);
       if (!tmp || tmp.length === 0) {
-        this.data.push({
+        this.data = [...this.data, {
           id: this.projectedCan.can,
           text: this.projectedCan.can + ' | ' + this.projectedCan.canDescrip,
           additional: this.projectedCan
-        });
+        }];
       }
       this.selectedValue = this.projectedCan.can;
       // Set selectedCanData immediately from the already-available projectedCan to avoid

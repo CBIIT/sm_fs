@@ -2,19 +2,18 @@
   <label [for]="name ? name : 'funding-source-select'">Funding Source
     <a href="#" (click)="openFsDetails()"><i
     class="fas fa-question-circle more-info"></i></a></label>
-  <ng-select2
-    [id]="name ? name : 'funding-source-select'"
+  <ng-select appDropdown
+    [labelForId]="name ? name : 'funding-source-select'"
     [name]="name ? name : 'fundingSources'"
     #fundingSource="ngModel"
     ngModel
-    [allowClear]="true"
-    [data]="data"
-    [options]="options"
+    [clearable]="true"
+    bindLabel="text" bindValue="id" [items]="data"
     [ngClass]="{'is-invalid': (!fundingSource.valid && (fundingSource.touched || (form && form.submitted)))}"
     [required]="required"
     [ngModelOptions]="{updateOn: 'change'}"
   >
-  </ng-select2>
+  </ng-select>
   <div
     class="text-danger mt-1"
     *ngIf="fundingSource.errors?.required && (fundingSource.touched || (form && form.submitted))">

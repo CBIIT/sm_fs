@@ -1,7 +1,7 @@
 import {Component, EventEmitter, Input, OnInit, Output} from '@angular/core';
 import {RequestModel} from '../model/request/request-model';
 import {LookupsControllerService} from '@cbiit/i2ecommonws-lib';
-import {Options} from 'select2';
+
 import {CdkDragDrop, moveItemInArray} from '@angular/cdk/drag-drop';
 import {NGXLogger} from 'ngx-logger';
 import { PD_CA_DEFAULT_CHANNEL, PdCaIntegratorService } from "../service/pd-ca-integrator.service";
@@ -27,7 +27,7 @@ export class OtherDocsContributingFundsComponent implements OnInit {
   private pdDoc: string;
 
   public docs: Array<DocData> = new Array<DocData>()
-  public options: Options;
+
 
   @Input() channel = PD_CA_DEFAULT_CHANNEL
 
@@ -89,7 +89,7 @@ export class OtherDocsContributingFundsComponent implements OnInit {
   }
 
   initializeDocs(): void {
-    this.options = {};
+
     this.docs = new Array<DocData>();
 
     const selectedDocs = this.preSelectedDocs || '';

@@ -46,15 +46,12 @@
       <div class="form-group">
         <label for="name">Name</label>
 <!--        <input id="name" type="text" class="form-control" ngModel name="name" #nameInput="ngModel" [required]="true">-->
-        <ng-select2
-          id="name"
+        <ng-select placeholder="Enter Last Name, First Name" bindLabel="text" bindValue="id" [items]="searchOptions$ | async" [typeahead]="searchTerms" [minTermLength]="2" appDropdown
+          labelForId="name"
           name="name"
-          [allowClear]="true"
-          [options]="nameSelect2Options"
+          [clearable]="true"
           ngModel #nameInput="ngModel" [required]="true">
-            <option value=""></option>
-            <option></option>
-        </ng-select2>
+        </ng-select>
       </div>
     </div>
     <div class="col-lg-3" *ngIf="dsTemporary">

@@ -93,7 +93,7 @@ describe('FS-2679 DOC Pay selection reconciliation', () => {
     expect(requireDocPayDefaults([nonR01], 100)).toBe(nonR01);
   });
 
-  it('recognizes only blank selections, including Select2 array values', () => {
+  it('recognizes only blank selections, including ng-select array values', () => {
     expect([null, undefined, '', ' ', [], [' ']].every(value => isBlankSelection(value))).toBeTrue();
     expect([0, '0', 'No', 'Yes', 'NCI', ['No']].some(value => isBlankSelection(value))).toBeFalse();
   });

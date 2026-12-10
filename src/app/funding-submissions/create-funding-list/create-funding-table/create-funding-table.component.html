@@ -53,15 +53,15 @@
     </p>
     <div class="mb-3">
       <label for="selectionDate" class="form-label fw-semibold">List Name</label>
-      <ng-select2
-        id="selectionDate"
+      <ng-select appDropdown
+        labelForId="selectionDate"
         name="selectionDate"
-        [data]="selectionDateOptions"
+        bindLabel="text" bindValue="id" [items]="selectionDateOptions"
         [(ngModel)]="selectedDate"
-        [allowClear]="true"
+        [clearable]="true"
         placeholder="Select List Name"
         class="w-100">
-      </ng-select2>
+      </ng-select>
     </div>
     <p class="mb-0"><strong>Grant(s) Added:</strong> {{ selectedRows.size }}</p>
   </div>

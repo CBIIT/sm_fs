@@ -194,10 +194,10 @@
       
         <div class="d-flex align-items-center gap-2">
           <div style="width: 380px">
-            <ng-select2 id="view-doc-type" name="viewDocType" [(ngModel)]="selectedViewDoc"
-              (valueChanged)="onViewDocChange($event)" [data]="viewDocOptions" [allowClear]="true" width="100%"
+            <ng-select appDropdown labelForId="view-doc-type" name="viewDocType" [(ngModel)]="selectedViewDoc"
+              (ngModelChange)="onViewDocChange($event)" bindLabel="text" bindValue="id" [items]="viewDocOptions" [clearable]="true" style="width: 100%"
               placeholder="Select document type">
-            </ng-select2>
+            </ng-select>
           </div>
           <span ngbTooltip="Select grant(s)/application(s) and document to View PDF." [disableTooltip]="canViewPdf"
             container="body">

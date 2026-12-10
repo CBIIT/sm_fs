@@ -22,19 +22,26 @@
     <div class="col-lg-3">
       <div class="form-group">
         <label [attr.for]="'rfaPa-' + i">FOA Number</label>
-        <ng-select2 [attr.id]="'rfaPa-' + i" name="rfa-pa" [(ngModel)]="rfa.rfaPaNumber" [allowClear]="true"
-          [data]="searchCriteria.availableRfaPas" (ngModelChange)="onRfaPaChangeSelection($event)">
-        </ng-select2>
+        <ng-select appDropdown [labelForId]="'rfaPa-' + i" name="rfa-pa" [(ngModel)]="rfa.rfaPaNumber" [clearable]="true"
+          bindLabel="text" bindValue="id" [items]="searchCriteria.availableRfaPas" (ngModelChange)="onRfaPaChangeSelection($event)">
+        </ng-select>
       </div>
     </div>
 
     <div class="col col-lg-5">
       <div class="form-group">
         <label [attr.for]="'ncab-dates-' + i">NCAB Date(s)</label>
-        <ng-select2 [attr.id]="'ncab-dates-' + i" name="ncab-dates" [allowClear]="false" [options]="ncab_options"
-          [data]="rfa.availableNcabDates" [(ngModel)]="rfa.selectedNcabDates"
-          (valueChanged)="rfa.onNcabChangeSelection($event)">
-        </ng-select2>
+        <ng-select [multiple]="true" appDropdown [labelForId]="'ncab-dates-' + i" name="ncab-dates" [clearable]="false"
+          bindLabel="text" bindValue="id" [items]="rfa.availableNcabDates" [(ngModel)]="rfa.selectedNcabDates"
+          (ngModelChange)="rfa.onNcabChangeSelection($event)">
+          <ng-template ng-label-tmp let-item="item" let-clear="clear">
+            <span [class.ncab-selection-invalid]="item.additional?.currentPlanStatus && !['COMPLETED', 'REJECTED', 'CANCELLED'].includes(item.additional.currentPlanStatus)">
+              <button type="button" class="ng-value-icon border-0 bg-transparent"
+                [attr.aria-label]="'Remove ' + item.text" (click)="clear(item)">&times;</button>
+              <span class="ng-value-label">{{item.text}}</span>
+            </span>
+          </ng-template>
+        </ng-select>
       </div>
     </div>
 

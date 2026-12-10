@@ -74,17 +74,17 @@
     line-height: 1.2;
   }
 
-  :host ::ng-deep .grid-container .select2-container .select2-selection--single {
+  :host ::ng-deep .grid-container .ng-select.ng-select-single .ng-select-container {
     min-height: 1.6rem !important;
     font-size: 0.68rem;
   }
 
-  :host ::ng-deep .grid-container .select2-container .select2-selection__rendered {
+  :host ::ng-deep .grid-container .ng-select .ng-value-container {
     font-size: 0.68rem;
     line-height: 1.6rem !important;
   }
 
-  :host ::ng-deep .grid-container .select2-container .select2-selection__arrow {
+  :host ::ng-deep .grid-container .ng-select .ng-arrow-wrapper {
     height: 1.6rem !important;
   }
 

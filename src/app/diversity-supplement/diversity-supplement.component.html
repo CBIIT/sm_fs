@@ -1,15 +1,15 @@
 <div class="form-row">
   <div class="form-group">
     <label for="div-supp">Type of Supplement</label>
-    <ng-select2
-      id="div-supp"
+    <ng-select appDropdown
+      labelForId="div-supp"
       name="divSuppType"
       #divSuppType="ngModel"
       [(ngModel)]="requestModel.supplementType"
-      [allowClear]="false"
-      [data]="data"
+      [clearable]="false"
+      bindLabel="text" bindValue="id" [items]="data"
       [required]="true">
-    </ng-select2>
+    </ng-select>
     <div
       class="text-danger mt-1"
       *ngIf="divSuppType.errors?.required && (divSuppType.touched || parentForm.submitted)">

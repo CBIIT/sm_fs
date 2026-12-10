@@ -8,7 +8,8 @@ import { ApiModule as FSApiModule, BASE_PATH as FS_BASE_PATH } from '@cbiit/i2ef
 import { ApiModule as RefApiModule, BASE_PATH as REF_BASE_PATH } from '@cbiit/i2erefws-lib';
 import { ApiModule as YGApiModule, BASE_PATH as YG_BASE_PATH } from '@cbiit/i2eygws-lib';
 import { HTTP_INTERCEPTORS, provideHttpClient, withInterceptorsFromDi } from '@angular/common/http';
-import { NgSelect2Module } from 'ng-select2';
+import { NgSelectModule } from '@ng-select/ng-select';
+import { DropdownDirective } from './shared/dropdown.directive';
 import {
   AppPropertiesService,
   ChangeUserInterceptor,
@@ -269,7 +270,7 @@ import { CreateFundingTableComponent } from './funding-submissions/create-fundin
 import { SearchListsComponent } from './funding-submissions/search-lists/search-lists.component';
 import { GrantDetailComponent } from './funding-submissions/search-lists/grant-detail/grant-detail.component';
 import { BulkEditComponent } from './funding-submissions/search-lists/bulk-edit/bulk-edit.component';
-import { UserSelect2ChangeDirective } from './funding-submissions/user-select2-change.directive';
+import { UserSelectChangeDirective } from './funding-submissions/user-select-change.directive';
 import { FundingSaveOverlayComponent } from './funding-submissions/funding-save-overlay.component';
 import { FundingRequestErrorScopeInterceptor } from './funding-submissions/funding-request-error-scope.service';
 import { FundingListsSearchComponent } from './funding-submissions/funding-lists-search/funding-lists-search.component';
@@ -537,7 +538,7 @@ export function combinedInitializerFactory(
         SearchListsComponent,
         GrantDetailComponent,
         BulkEditComponent,
-        UserSelect2ChangeDirective,
+        UserSelectChangeDirective,
         FundingSaveOverlayComponent,
         FundingListsSearchComponent,
         FundingListsComponent,
@@ -553,7 +554,8 @@ export function combinedInitializerFactory(
         FSApiModule,
         RefApiModule,
         YGApiModule,
-        NgSelect2Module,
+        NgSelectModule,
+        DropdownDirective,
         NgbModule,
         FormsModule,
         DataTablesModule,

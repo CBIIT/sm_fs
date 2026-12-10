@@ -10,7 +10,7 @@ import {
   FundingSubmissionTransitionIntentDto
 } from '@cbiit/i2efsws-lib';
 import { AppPropertiesService } from '@cbiit/i2ecui-lib';
-import { Select2OptionData } from 'ng-select2';
+import { DropdownOption } from '../../../shared/dropdown-option';
 import { DataTableDirective } from 'angular-datatables';
 import { FullGrantNumberCellRendererComponent } from '../../../table-cell-renderers/full-grant-number-renderer/full-grant-number-cell-renderer.component';
 import { logger } from 'codelyzer/util/logger';
@@ -186,11 +186,11 @@ export class BulkEditComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   // The shared Bulk selector remains generic; row options are keyed by applId.
-  decisionOptions: Select2OptionData[] = [];
-  docNciOptions: Select2OptionData[] = [];
-  yesNoOptions: Select2OptionData[] = [];
-  annualMyfOptions: Select2OptionData[] = [];
-  budgetCategoryOptions: Select2OptionData[] = [];
+  decisionOptions: DropdownOption[] = [];
+  docNciOptions: DropdownOption[] = [];
+  yesNoOptions: DropdownOption[] = [];
+  annualMyfOptions: DropdownOption[] = [];
+  budgetCategoryOptions: DropdownOption[] = [];
 
   constructor(
     private router: Router,
@@ -251,7 +251,7 @@ export class BulkEditComponent implements OnInit, AfterViewInit, OnDestroy {
     }
   }
 
-  getBudgetCategoryOptionsForRow(row: EditableBulkRow): Select2OptionData[] {
+  getBudgetCategoryOptionsForRow(row: EditableBulkRow): DropdownOption[] {
     return this.grantBudgetOptions.optionsFor(row.applId, row.budgetCategories);
   }
 
@@ -544,7 +544,7 @@ export class BulkEditComponent implements OnInit, AfterViewInit, OnDestroy {
     return !addedByGroup || addedByGroup.includes('OEFIA');
   }
 
-  private isDoNotPayOption(option: Select2OptionData): boolean {
+  private isDoNotPayOption(option: DropdownOption): boolean {
     const optionText = String(option?.text ?? '').trim().toLowerCase();
     return optionText.includes('do not pay');
   }
@@ -553,7 +553,7 @@ export class BulkEditComponent implements OnInit, AfterViewInit, OnDestroy {
     return this.isDocOnlyUser() && this.isGrantAddedByDoc(row);
   }
 
-  getDocDecisionOptionsForRow(row: any): Select2OptionData[] {
+  getDocDecisionOptionsForRow(row: any): DropdownOption[] {
     if (!this.shouldDisableDoNotPayForRow(row)) {
       return this.decisionOptions;
     }

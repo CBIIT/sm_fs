@@ -6,7 +6,7 @@ import { Observable, Subject, Subscription, defaultIfEmpty, forkJoin, map, take 
 import { finalize } from 'rxjs/operators';
 import { DataTableDirective } from 'angular-datatables';
 import { GrantDetailComponent } from './grant-detail/grant-detail.component';
-import { Select2OptionData } from 'ng-select2';
+import { DropdownOption } from '../../shared/dropdown-option';
 import { FundingSubmissionsService, FundingSubmissionListDetailDto, FundingSubmissionListGrantDto, FundingSubmissionListGrantExportRequestDto, FundingSubmissionSendToNciDirectorRequestDto } from '@cbiit/i2efsws-lib';
 import { AppPropertiesService, LoaderService } from '@cbiit/i2ecui-lib';
 import { DatatableThrottle } from '../../utils/datatable-throttle';
@@ -75,7 +75,7 @@ export class SearchListsComponent implements OnInit, AfterViewInit, OnDestroy {
   private dragStartScrollLeft = 0;
   private readonly tablePageIntentSelector = '.dataTables_paginate .paginate_button, .dataTables_paginate .page-item, .dataTables_paginate a.page-link, .dt-paging-button';
   private readonly tableSortIntentSelector = 'thead th.sorting, thead th.sorting_asc, thead th.sorting_desc';
-  private readonly dragScrollIgnoreSelector = 'a, button, input, select, textarea, label, thead, th, .dataTables_paginate, .dataTables_paginate *, .dt-paging-button, .select-checkbox, .toggle-details, .select2, .select2-container, .select2-selection, .select2-selection__rendered, .select2-selection__arrow';
+  private readonly dragScrollIgnoreSelector = 'a, button, input, select, textarea, label, thead, th, .dataTables_paginate, .dataTables_paginate *, .dt-paging-button, .select-checkbox, .toggle-details, ng-select, .ng-select-container, .ng-value-container, .ng-arrow-wrapper, .ng-dropdown-panel, .ng-option';
 
   i2eURL = '';
   grantViewerUrl = '';
@@ -154,7 +154,7 @@ export class SearchListsComponent implements OnInit, AfterViewInit, OnDestroy {
     (listId, applId, detail, moved) => this.reconcileDetailPriorities(listId, applId, detail, moved),
     listId => this.onPriorityCoordinatorChange(listId)
   );
-  viewDocOptions: Select2OptionData[] = [
+  viewDocOptions: DropdownOption[] = [
     { id: 'AB', text: 'Abstract(s)' },
     { id: 'SS', text: 'Summary Statement(s)' },
     { id: 'both', text: 'Abstract(s) and Summary Statement(s)' },
@@ -295,7 +295,7 @@ export class SearchListsComponent implements OnInit, AfterViewInit, OnDestroy {
     return this.selectedRows.size > 0 && !!this.selectedViewDoc;
   }
 
-  // ng-select2 fires its change via a jQuery-triggered event, not a template-bound
+  // ng-select fires its change via a jQuery-triggered event, not a template-bound
   // Angular output, so the disabled-state binding on the View PDF button won't
   // refresh unless we force change detection here.
   onViewDocChange(value: string | string[]): void {

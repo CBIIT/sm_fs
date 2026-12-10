@@ -2,8 +2,8 @@ import {Component, Input, OnInit, ViewChild} from '@angular/core';
 import {NGXLogger} from 'ngx-logger';
 import {FsLookupControllerService} from '@cbiit/i2efsws-lib';
 import {ControlContainer, NgForm, NgModel} from '@angular/forms';
-import {Select2OptionData} from 'ng-select2';
-import {Options} from 'select2';
+import { DropdownOption } from '../../../shared/dropdown-option';
+
 
 @Component({
   selector: 'app-search-funding-request-apprvl-role',
@@ -20,8 +20,8 @@ export class SearchFundingRequestApprvlRoleComponent implements OnInit {
 
   @ViewChild('approvalRole') approvalRoleControl: NgModel;
 
-  data: Array<Select2OptionData> = [];
-  options: Options = {};
+  data: Array<DropdownOption> = [];
+
 
   constructor(private logger: NGXLogger,
               private fsLookupControllerService: FsLookupControllerService) { }
@@ -29,7 +29,7 @@ export class SearchFundingRequestApprvlRoleComponent implements OnInit {
   ngOnInit(): void {
     this.fsLookupControllerService.getReqApproverRoles().subscribe(
       result => {
-        const dropdownList: Array<Select2OptionData> = [];
+        const dropdownList: Array<DropdownOption> = [];
         for (const entry of result) {
           dropdownList.push({
             id: entry.roleCode, text: entry.roleName

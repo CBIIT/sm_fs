@@ -6,7 +6,7 @@ import {
   GmActiveSpecialistsDto,
   GmInfoDto
 } from '@cbiit/i2efsws-lib';
-import { Select2OptionData } from 'ng-select2';
+import { DropdownOption } from '../../../shared/dropdown-option';
 import { NGXLogger } from 'ngx-logger';
 import { Subscription } from 'rxjs';
 import { RequestModel } from 'src/app/model/request/request-model';
@@ -25,7 +25,7 @@ export class GmInfoComponent implements OnInit, OnDestroy {
   options: any = {};
   gmInfo: GmInfoDto = {};
   specialistMap: Map<number, GmActiveSpecialistsDto> = new Map<number, GmActiveSpecialistsDto>();
-  specialists: Select2OptionData[];
+  specialists: DropdownOption[];
   requestSubcription: Subscription;
 
   isApprovalAction = false;

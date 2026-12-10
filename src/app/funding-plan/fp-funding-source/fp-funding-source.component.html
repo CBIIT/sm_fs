@@ -1,11 +1,11 @@
-<ng-select2
-  [allowClear]="true"
-  [data]="data"
+<ng-select appDropdown
+  [clearable]="true"
+  bindLabel="text" bindValue="id" [items]="data"
   [(ngModel)]="selectedValue"
   [name]="'f_source_' + index"
   #fsourceSelect="ngModel"
   [required]="required">
-</ng-select2>
+</ng-select>
 <div
   class="text-danger mt-1"
   *ngIf="(parentForm.submitted || fsourceSelect.touched) && fsourceSelect.errors?.required">

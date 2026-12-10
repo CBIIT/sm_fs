@@ -1,13 +1,12 @@
 <div class="form-group">
   <label for="rfaPa">FOA</label>
-  <ng-select2
-    id="rfaPa"
+  <ng-select appDropdown
+    labelForId="rfaPa"
     name="rfaPa"
     ngModel
-    [allowClear]="true"
-    [data]="data"
-    [options]="options"
+    [clearable]="true"
+    bindLabel="text" bindValue="id" [items]="data"
     [ngModelOptions]="{updateOn: 'change'}"
     >
-  </ng-select2>
+  </ng-select>
 </div>

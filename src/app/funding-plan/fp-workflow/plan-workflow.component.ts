@@ -1,4 +1,6 @@
 import { Component, EventEmitter, Input, OnDestroy, OnInit, Output, ViewChild } from '@angular/core';
+import { inject } from '@angular/core';
+import { DropdownSearchService } from '../../service/dropdown-search.service';
 import {
   FsPlanControllerService,
   FsPlanWorkflowControllerService,
@@ -8,7 +10,7 @@ import {
 } from '@cbiit/i2efsws-lib';
 import { NGXLogger } from 'ngx-logger';
 import { Subscription } from 'rxjs';
-import { Options } from 'select2';
+
 import { AppUserSessionService } from 'src/app/service/app-user-session.service';
 import {
   ApprovingStatuses,
@@ -40,6 +42,10 @@ let addedApproverMap = new Map<number, any>();
   providers: [{ provide: NgbDateParserFormatter, useClass: DatepickerFormatter }],
 })
 export class PlanWorkflowComponent implements OnInit, OnDestroy {
+  private readonly dropdownSearch = inject(DropdownSearchService).createSearch('approvers', data =>
+    this.storeData(data).map(user => ({ id: String(user.id), text: user.fullName + ' [' + user.parentOrgPath + ']' })));
+  readonly searchTerms = this.dropdownSearch.terms;
+  readonly searchOptions$ = this.dropdownSearch.items$;
   @Input() readonly = false;
   @Output() actionEmitter = new EventEmitter<string>();
   @ViewChild(FpGrantManagementComponent) gmComponent: FpGrantManagementComponent;
@@ -52,7 +58,7 @@ export class PlanWorkflowComponent implements OnInit, OnDestroy {
   approverChangeSubscription: Subscription;
   requestHistorySubscription: Subscription;
 
-  options: Options;
+
   comments = '';
   gmNotes='';
   specialNotes='';
@@ -161,40 +167,6 @@ export class PlanWorkflowComponent implements OnInit, OnDestroy {
   ngOnInit(): void {
     this.logger.debug('PlanWorkflowComponent ngOnInit()');
 
-    const callback = this.storeData;
-    this.options = {
-      allowClear: true,
-      minimumInputLength: 2,
-      closeOnSelect: true,
-      placeholder: '',
-      language: {
-        inputTooShort(): string {
-          return '';
-        },
-      },
-      ajax: {
-        url: '/i2efsws/api/v1/fs/lookup/funding-request/approvers/',
-        delay: 500,
-        type: 'POST',
-        data(params): any {
-          return {
-            term: params.term,
-          };
-        },
-        processResults(data): any {
-          const data2 = callback(data);
-          return {
-            results: $.map(data2, (user) => {
-              return {
-                id: user.id,
-                text: user.fullName + ' [' + user.parentOrgPath + ']',
-                user,
-              };
-            }),
-          };
-        },
-      },
-    };
 
     this.approverInitializationSubscription = this.requestIntegrationService.approverInitializationEmitter.subscribe(
       () => {

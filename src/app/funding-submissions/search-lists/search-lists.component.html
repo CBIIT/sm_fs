@@ -253,16 +253,15 @@
 
             <div class="d-flex align-items-center gap-2 mb-3" *ngIf="!isNciDirector">
                 <div style="width: 380px">
-                    <ng-select2
-                        id="view-doc-type"
+                    <ng-select appDropdown
+                        labelForId="view-doc-type"
                         name="viewDocType"
                         [(ngModel)]="selectedViewDoc"
-                        (valueChanged)="onViewDocChange($event)"
-                        [data]="viewDocOptions"
-                        [allowClear]="true"
-                        width="100%"
+                        (ngModelChange)="onViewDocChange($event)"
+                        bindLabel="text" bindValue="id" [items]="viewDocOptions"
+                        [clearable]="true" style="width: 100%"
                         placeholder="Select document type">
-                    </ng-select2>
+                    </ng-select>
                 </div>
                 <span ngbTooltip="Select grant(s)/application(s) and document to View PDF." [disableTooltip]="canViewPdf" container="body">
                     <button type="button" class="btn btn-md btn-primary ms-1" [disabled]="!canViewPdf" (click)="viewPDF()">View PDF</button>

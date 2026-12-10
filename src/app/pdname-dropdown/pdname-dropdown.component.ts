@@ -1,7 +1,7 @@
 import { Component, EventEmitter, Input, OnInit, Output } from "@angular/core";
 import { ControlContainer, NgForm } from "@angular/forms";
-import { Select2OptionData } from "ng-select2";
-import { Options } from "select2";
+import { DropdownOption } from '../shared/dropdown-option';
+
 import { PdControllerService } from "@cbiit/i2erefws-lib";
 import * as $ from "jquery";
 import { PD_CA_DEFAULT_CHANNEL, PdCaIntegratorService } from "../service/pd-ca-integrator.service";
@@ -14,8 +14,8 @@ import { NGXLogger } from "ngx-logger";
   viewProviders: [{provide: ControlContainer, useExisting: NgForm}],
 })
 export class PdnameDropdownComponent implements OnInit {
-  public pdNames: Array<Select2OptionData>;
-  public options: Options;
+  public pdNames: Array<DropdownOption>;
+
 
   constructor(
     private pdService: PdControllerService,
@@ -135,10 +135,7 @@ export class PdnameDropdownComponent implements OnInit {
   ngOnInit(): void {
     this.logger.info('init()')
     // TODO: can this be parameterized with an Angular template?
-    this.options = {
-      templateResult: pdFormatter.bind(this),
-      templateSelection: pdSelection
-    };
+
     if (this.syncWithCa) {
       this.pdCaIntegratorService.cayCodeEmitter.subscribe((payload) => {
         if(payload.channel === this.channel) {
@@ -160,19 +157,4 @@ export class PdnameDropdownComponent implements OnInit {
     }
     this.populatePds();
   }
-}
-
-function pdFormatter(data): any {
-  const cayCodes = this.activeCayOnly ? data.activeCayCodes : data.cayCodes;
-
-  if (!data.id || !cayCodes) {
-    return data.pdNameCode;
-  }
-  return $(
-    '<span>' + data.pdNameCode + '</span><br /><span class="secondary-info">Cancer Activities:&nbsp;' + cayCodes + '</span>'
-  );
-}
-
-function pdSelection(data): any {
-  return data.pdNameCode;
 }

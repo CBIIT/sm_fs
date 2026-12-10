@@ -1,5 +1,5 @@
 import { FundingSubmissionsService } from '@cbiit/i2efsws-lib';
-import { Select2OptionData } from 'ng-select2';
+import { DropdownOption } from '../shared/dropdown-option';
 import { catchError, defaultIfEmpty, defer, map, mergeMap, of, Subject, Subscription, take } from 'rxjs';
 
 import { FundingRequestErrorScopeService } from './funding-request-error-scope.service';
@@ -7,11 +7,11 @@ import { mapLookupOptions } from './funding-subm-dropdown-lookup.service';
 
 export interface GrantBudgetCategoryState {
   status: 'loading' | 'ready' | 'error';
-  options: Select2OptionData[];
+  options: DropdownOption[];
   error?: unknown;
 }
 
-const EMPTY_OPTIONS: Select2OptionData[] = [];
+const EMPTY_OPTIONS: DropdownOption[] = [];
 
 /**
  * One cache per editor. The queue bounds network concurrency and scopes each
@@ -20,7 +20,7 @@ const EMPTY_OPTIONS: Select2OptionData[] = [];
 export class GrantBudgetCategoryOptions {
   private readonly states = new Map<number, GrantBudgetCategoryState>();
   private readonly selections = new Map<number, {
-    options: Select2OptionData[]; code: string; result: Select2OptionData[];
+    options: DropdownOption[]; code: string; result: DropdownOption[];
   }>();
   private readonly requests = new Subject<number>();
   private readonly subscription: Subscription;
@@ -79,7 +79,7 @@ export class GrantBudgetCategoryOptions {
     return this.states.get(applId);
   }
 
-  optionsFor(applId: number, code: string | null | undefined): Select2OptionData[] {
+  optionsFor(applId: number, code: string | null | undefined): DropdownOption[] {
     const options = this.states.get(applId)?.options ?? EMPTY_OPTIONS;
     if (!code || options.some(option => option.id === code)) {
       return options;

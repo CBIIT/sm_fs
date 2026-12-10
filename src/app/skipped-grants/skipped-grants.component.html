@@ -9,11 +9,10 @@
 
   <div *ngIf="!readOnly" class="col-6">
     <label for="req-add-skip">Select the approved skipped application(s) to fund this request.</label>
-    <ng-select2 id="req-add-skip" [(ngModel)]="selectedValue" name="skippedGrants" #skippedGrants="ngModel"
-                [allowClear]="true" [options]="options">
-      <option></option>
-      <option *ngFor="let g of grants" [value]="g">{{g}}</option>
-    </ng-select2>
+    <ng-select bindLabel="text" bindValue="id" [items]="searchOptions$ | async" [typeahead]="searchTerms" [minTermLength]="2" appDropdown labelForId="req-add-skip" [(ngModel)]="selectedValue" name="skippedGrants" #skippedGrants="ngModel"
+                [clearable]="true">
+
+    </ng-select>
     <div
       class="text-danger mt-1"
       *ngIf="skipGrantsDto?.length === 0 && (skippedGrants.touched || parentForm.submitted)">

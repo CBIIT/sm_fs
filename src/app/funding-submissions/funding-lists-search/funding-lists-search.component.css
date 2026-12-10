@@ -10,8 +10,8 @@
   color: #fff !important;
 }
 
-/* Prevent Select2 choice tags from overflowing the DOC input */
-::ng-deep lib-doc-dropdown .select2-selection__choice {
+/* Prevent ng-select choice tags from overflowing the DOC input */
+::ng-deep lib-doc-dropdown .ng-value {
   max-width: 300px;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -20,8 +20,8 @@
   vertical-align: middle;
 }
 
-/* Select2 4.1+: text lives in a dedicated span */
-::ng-deep lib-doc-dropdown .select2-selection__choice__display {
+/* Selected value label */
+::ng-deep lib-doc-dropdown .ng-value-label {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

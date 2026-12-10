@@ -10,14 +10,14 @@ import { AppPropertiesService } from '@cbiit/i2ecui-lib';
 import { DirectorBulkEditComponent } from './director-bulk-edit.component';
 
 @Directive({
-  selector: 'ng-select2',
+  selector: 'ng-select',
   providers: [{
     provide: NG_VALUE_ACCESSOR,
-    useExisting: forwardRef(() => Select2TestValueAccessor),
+    useExisting: forwardRef(() => SelectTestValueAccessor),
     multi: true
   }]
 })
-class Select2TestValueAccessor implements ControlValueAccessor {
+class SelectTestValueAccessor implements ControlValueAccessor {
   writeValue(): void {}
   registerOnChange(): void {}
   registerOnTouched(): void {}
@@ -74,7 +74,7 @@ describe('DirectorBulkEditComponent', () => {
     fundingSubmissionsServiceSpy.saveNciDecisions.and.returnValue(of({} as any));
 
     await TestBed.configureTestingModule({
-      declarations: [DirectorBulkEditComponent, Select2TestValueAccessor],
+      declarations: [DirectorBulkEditComponent, SelectTestValueAccessor],
       imports: [FormsModule, NgbAlertModule],
       providers: [
         {

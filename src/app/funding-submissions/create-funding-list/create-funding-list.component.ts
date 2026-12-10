@@ -166,7 +166,7 @@ export class CreateFundingListComponent implements AfterViewInit, OnDestroy {
     const applyNcab = () => {
       if (!this.filterForm) return;
       if ($('#fromNcab option').length > 1) {
-        // Options loaded; patchValue → writeValue → setElementValue → trigger('change.select2')
+        // Options loaded; synchronize the bound form value.
         this.filterForm.form.get('ncabRange')?.patchValue(ncabRange);
       } else if (retries++ < 30) {
         setTimeout(applyNcab, 100);

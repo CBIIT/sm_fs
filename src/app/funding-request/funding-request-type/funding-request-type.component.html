@@ -1,19 +1,22 @@
 <div class="form-group">
   <label for="request-type-select">Request Type <a href="#" (click)="openPdfDoc()">
     <i class="fas fa-question-circle more-info"></i></a></label>
-  <ng-select2
-    id="request-type-select"
+  <ng-select appDropdown
+    labelForId="request-type-select"
     name="fundingRequestType"
     #fundingRequestType="ngModel"
     [(ngModel)]="selectedValue"
-    [allowClear]="true"
-    [data]="data"
-    [options]="options"
+    [clearable]="true"
+    bindLabel="text" bindValue="id" [items]="data"
     [ngClass]="{'is-invalid': (!fundingRequestType.valid && (fundingRequestType.touched || parentForm.submitted) || parentForm.errors?.mustSelectDiversitySupplement ) }"
     [required]="required"
     appActiveInitialPayValidator
     [ngModelOptions]="{updateOn: 'change'}">
-  </ng-select2>
+    <ng-template ng-option-tmp let-item="item">
+      <span [class.fw-bold]="item.additional?.heading"
+        [style.padding-left.em]="item.additional?.nestedChild ? 1.2 : item.additional?.nestedParent ? 0.6 : 0">{{item.text}}</span>
+    </ng-template>
+  </ng-select>
   <div class="mt-3">
   <app-alert-billboard [alerts]="alerts"></app-alert-billboard> </div>
   <div

@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { HttpClientTestingModule, HttpTestingController } from '@angular/common/http/testing';
-import { Select2OptionData } from 'ng-select2';
+import { DropdownOption } from '../shared/dropdown-option';
 
 import { FundingSubmDropdownLookupService } from './funding-subm-dropdown-lookup.service';
 
@@ -17,8 +17,8 @@ describe('FundingSubmDropdownLookupService FS-2679 2Y options', () => {
   afterEach(() => http.verify());
 
   it('exposes Yes and No unchanged to Individual and Bulk Edit through the shared cached lookup', () => {
-    let individualOptions: Select2OptionData[];
-    let bulkOptions: Select2OptionData[];
+    let individualOptions: DropdownOption[];
+    let bulkOptions: DropdownOption[];
     service.getAnnualFundingR01Options().subscribe(options => individualOptions = options);
     service.getAnnualFundingR01Options().subscribe(options => bulkOptions = options);
     http.expectOne('/i2efsws/api/v1/funding-submissions/annual-funding-r01-options').flush([

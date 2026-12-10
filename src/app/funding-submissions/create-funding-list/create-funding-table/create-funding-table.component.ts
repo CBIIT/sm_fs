@@ -1,7 +1,7 @@
 import { AfterViewInit, Component, EventEmitter, HostListener, Input, OnDestroy, OnInit, Output, TemplateRef, ViewChild } from '@angular/core';
 import { Router } from '@angular/router';
 import { NgbModal, NgbModalRef } from '@ng-bootstrap/ng-bootstrap';
-import { Select2OptionData } from 'ng-select2';
+import { DropdownOption } from '../../../shared/dropdown-option';
 import { FoaCellRendererComponent } from '../../../table-cell-renderers/foa-cell-renderer/foa-cell-renderer.component';
 import {
   FundingSubmissionsService,
@@ -85,7 +85,7 @@ export class CreateFundingTableComponent implements OnInit, AfterViewInit, OnDes
   private readonly dragScrollIgnoreSelector = 'a, button, input, select, textarea, label, .select-checkbox';
   private modalRef: NgbModalRef;
   selectedDate = '';
-  selectionDateOptions: Select2OptionData[] = [];
+  selectionDateOptions: DropdownOption[] = [];
   private selectionDatesSubscription?: Subscription;
 
   private readonly onHorizontalDragPointerDown = (event: PointerEvent): void => {

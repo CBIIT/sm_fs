@@ -1,6 +1,6 @@
 import { AfterViewInit, Component, HostListener, OnDestroy, OnInit, TemplateRef, ViewChild } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
-import { Select2OptionData } from 'ng-select2';
+import { DropdownOption } from '../../../shared/dropdown-option';
 import { Subject } from 'rxjs';
 import { DataTableDirective } from 'angular-datatables';
 import { FullGrantNumberCellRendererComponent } from '../../../table-cell-renderers/full-grant-number-renderer/full-grant-number-cell-renderer.component';
@@ -66,7 +66,7 @@ export class DirectorBulkEditComponent implements OnInit, AfterViewInit, OnDestr
   private pendingRealignFrame: number | null = null;
   private selectedApplIds = new Set<number>();
 
-  decisionOptions: Select2OptionData[] = [
+  decisionOptions: DropdownOption[] = [
     { id: 'Approve', text: 'Approve' },
     { id: 'Hold', text: 'Hold' },
     { id: 'Rejected', text: 'Reject' }

@@ -5,7 +5,7 @@ import { AppPropertiesService } from '@cbiit/i2ecui-lib';
 import { AppUserSessionService } from '../../../service/app-user-session.service';
 import { NGXLogger } from 'ngx-logger';
 import { roleNames } from '../../../service/role-names';
-import { Select2OptionData } from 'ng-select2';
+import { DropdownOption } from '../../../shared/dropdown-option';
 import { NgbModal, NgbModalRef } from '@ng-bootstrap/ng-bootstrap';
 import { FundingSubmDropdownLookupService } from '../../funding-subm-dropdown-lookup.service';
 import { saveAs } from 'file-saver';
@@ -58,7 +58,7 @@ export class GrantDetailComponent implements OnInit, OnChanges, OnDestroy {
   private handledDataChange: any = null;
   private grantChangeSequence = 0;
   private readonly grantBudgetOptions: GrantBudgetCategoryOptions;
-  nciDecisionOptions: Select2OptionData[] = [
+  nciDecisionOptions: DropdownOption[] = [
     { id: 'Approve', text: 'Approve' },
     { id: 'Hold', text: 'On Hold' },
     { id: 'Rejected', text: 'Reject' }
@@ -171,12 +171,12 @@ export class GrantDetailComponent implements OnInit, OnChanges, OnDestroy {
   private readonly JUSTIFICATION_UPLOAD_GUIDANCE = 'You may upload Microsoft Word, Rich Text Format, Microsoft Excel, or Adobe Acrobat document(s) only. Max file size is 10MB';
 
   // Common dropdowns use the shared lookup; budget categories are grant-specific.
-  decisionOptions: Select2OptionData[] = [];
-  yesNoOptions: Select2OptionData[] = [];
-  annualMyfOptions: Select2OptionData[] = [];
-  budgetCategoryOptions: Select2OptionData[] = [];
-  selectionOptions: Select2OptionData[] = [];
-  docPriorityOptions: Select2OptionData[] = [];
+  decisionOptions: DropdownOption[] = [];
+  yesNoOptions: DropdownOption[] = [];
+  annualMyfOptions: DropdownOption[] = [];
+  budgetCategoryOptions: DropdownOption[] = [];
+  selectionOptions: DropdownOption[] = [];
+  docPriorityOptions: DropdownOption[] = [];
   private docPriorityOptionsSubscription: Subscription;
 
   constructor(
@@ -282,7 +282,7 @@ export class GrantDetailComponent implements OnInit, OnChanges, OnDestroy {
     return this.grantBudgetOptions.state(this.data?.applId)?.status ?? 'error';
   }
 
-  get budgetCategoryOptionsForForm(): Select2OptionData[] {
+  get budgetCategoryOptionsForForm(): DropdownOption[] {
     return this.grantBudgetOptions.optionsFor(this.data?.applId, this.formModel.budgetCategories);
   }
 
@@ -308,7 +308,7 @@ export class GrantDetailComponent implements OnInit, OnChanges, OnDestroy {
   /**
    * Display CODE vs NAME Reconciliation (2026-08-25): resolves a raw docDecision CODE to its
    * human-readable NAME using the same decisionOptions already fetched for the edit-mode
-   * Select2 dropdown, falling back to the raw code if no match is found so an unrecognized
+   * ng-select dropdown, falling back to the raw code if no match is found so an unrecognized
    * value never throws or renders blank.
    */
   getDocDecisionDisplay(code: string): string {
@@ -480,7 +480,7 @@ export class GrantDetailComponent implements OnInit, OnChanges, OnDestroy {
     } else {
       this.observedSelections[field] = value;
       this.updateValidationErrorsLive();
-      // Let Select2 finish its event before changed options can recreate the widget.
+      // Let ng-select finish its event before changed options can recreate the widget.
       this.scheduleViewRefresh();
     }
   }
@@ -622,7 +622,7 @@ export class GrantDetailComponent implements OnInit, OnChanges, OnDestroy {
     return this.docFundingListCor && addedByGroup.includes('DOC');
   }
 
-  get docDecisionOptions(): Select2OptionData[] {
+  get docDecisionOptions(): DropdownOption[] {
     if (!this.isDoNotPayRestricted) {
       return this.decisionOptions;
     }
@@ -1040,7 +1040,7 @@ export class GrantDetailComponent implements OnInit, OnChanges, OnDestroy {
 
   private normalizeOptionValueToId(
     value: string | null | undefined,
-    options: Select2OptionData[] | null | undefined
+    options: DropdownOption[] | null | undefined
   ): string | null {
     const rawValue = String(value ?? '').trim();
     if (!rawValue) {

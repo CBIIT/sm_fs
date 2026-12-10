@@ -2,14 +2,12 @@
     <div class="col-lg-6">
         <div class="form-group" *ngIf="!readonly">
             <label for="req-add-approvers">Add Approver(s) <span class="optional">(optional)</span></label>
-            <ng-select2
-                id="req-add-approvers"
+            <ng-select bindLabel="text" bindValue="id" [items]="searchOptions$ | async" [typeahead]="searchTerms" [minTermLength]="2" appDropdown
+                labelForId="req-add-approvers"
                 [(ngModel)]="selectedValue"
-                [allowClear]="false"
-                [options]="options">
-                <option></option>
-                <option *ngFor="let approver of approvers" [value]="approver.id">{{approver.text}}</option>
-            </ng-select2>
+                [clearable]="false">
+
+            </ng-select>
         </div>  
     </div>
 

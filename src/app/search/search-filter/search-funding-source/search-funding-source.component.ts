@@ -1,7 +1,7 @@
 import { Component, Input, OnInit } from '@angular/core';
 import { ControlContainer, NgForm } from "@angular/forms";
-import { Select2OptionData } from "ng-select2";
-import { Options } from "select2";
+import { DropdownOption } from '../../../shared/dropdown-option';
+
 import { NGXLogger } from "ngx-logger";
 import { FsLookupControllerService } from "@cbiit/i2efsws-lib";
 import { FundingRequestFundsSrcDto } from "@cbiit/i2efsws-lib/model/fundingRequestFundsSrcDto";
@@ -22,8 +22,8 @@ export class SearchFundingSourceComponent implements OnInit {
   @Input() form: NgForm; // optional parent form to validate on submit
   @Input() name: string; // optional control name (default is 'funding-request-doc-select')
 
-  data: Array<Select2OptionData> = [];
-  options: Options = {};
+  data: Array<DropdownOption> = [];
+
   availableFundingSources: FundingRequestFundsSrcDto[] = [];
 
   constructor(private logger: NGXLogger,
@@ -38,7 +38,7 @@ export class SearchFundingSourceComponent implements OnInit {
   ngOnInit(): void {
     this.fsLookupControllerService.getFundingSourcesNameDetails().subscribe(
       result => {
-        const dropdownList: Array<Select2OptionData> = [];
+        const dropdownList: Array<DropdownOption> = [];
         for (const entry of result) {
           dropdownList.push({
             id: String(entry.fundingSourceId), text: entry.fundingSourceName

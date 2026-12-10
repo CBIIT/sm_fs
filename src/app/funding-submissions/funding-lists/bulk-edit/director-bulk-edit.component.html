@@ -20,15 +20,14 @@
   <section class="bulk-form mb-4">
     <div class="mb-4" style="max-width: 390px;">
       <label class="form-label fw-semibold" for="bulk-nci-decision">NCI Decision</label>
-      <ng-select2
-        id="bulk-nci-decision"
+      <ng-select appDropdown
+        labelForId="bulk-nci-decision"
         name="bulkNciDecision"
         [(ngModel)]="bulkDecision"
-        [data]="decisionOptions"
-        [allowClear]="true"
-        width="100%"
+        bindLabel="text" bindValue="id" [items]="decisionOptions"
+        [clearable]="true" style="width: 100%"
         placeholder="Select NCI Decision">
-      </ng-select2>
+      </ng-select>
     </div>
 
     <div class="mb-3">
@@ -61,15 +60,14 @@
   </ng-template>
 
   <ng-template #nciDecisionRenderer let-data="adtData">
-    <ng-select2
-      [id]="'nci-decision-' + data.applId"
+    <ng-select appDropdown
+      [labelForId]="'nci-decision-' + data.applId"
       [(ngModel)]="data.nciDecision"
       (ngModelChange)="onRowChange()"
-      [data]="decisionOptions"
-      [allowClear]="true"
-      width="100%"
+      bindLabel="text" bindValue="id" [items]="decisionOptions"
+      [clearable]="true" style="width: 100%"
       placeholder="Select">
-    </ng-select2>
+    </ng-select>
   </ng-template>
 
   <ng-template #nciNotesRenderer let-data="adtData">

@@ -1,6 +1,6 @@
 import { Component, EventEmitter, Input, OnInit, Output } from "@angular/core";
 import { ControlContainer, NgForm } from "@angular/forms";
-import { Options } from "select2";
+
 import { LookupsControllerService } from "@cbiit/i2ecommonws-lib";
 import { CancerActivitiesDto, CancerActivityControllerService } from "@cbiit/i2erefws-lib";
 import { PD_CA_DEFAULT_CHANNEL, PdCaIntegratorService } from "../service/pd-ca-integrator.service";
@@ -15,7 +15,7 @@ import { isNumeric } from "../utils/utils";
 export class CancerActivitiesDropdownComponent implements OnInit {
 
   public cancerActivities: Array<CancerActivitiesDto>;
-  public options: Options;
+
   private _npnId = -1;
   private _selectedValue: string [] | string;
   private allCancerActivities: Array<CancerActivitiesDto> = [];
@@ -56,6 +56,13 @@ export class CancerActivitiesDropdownComponent implements OnInit {
 
   @Output() selectedValueChange = new EventEmitter<string[] | string>();
 
+  get dropdownValue(): string | string[] {
+    const value = this.selectedValue;
+    return Number(this.maxSelection) === 1
+      ? (Array.isArray(value) ? value[0] ?? null : value)
+      : (Array.isArray(value) ? value : value ? [value] : []);
+  }
+
   set selectedValue(values: string[] | string) {
     this._selectedValue = Array.isArray(values) && values.length === 0 ? null : values;
     this.selectedValueChange.emit(this._selectedValue);
@@ -74,24 +81,12 @@ export class CancerActivitiesDropdownComponent implements OnInit {
   }
 
   ngOnInit(): void {
-    this.options = {};
-    const multi = (Number(this.maxSelection) !== Number(1));
-    if (multi) {
-      this.options.multiple = true;
-      this.options.allowClear = false;
-      if(this.maxSelection !== -1) {
-        this.options.maximumSelectionLength = this.maxSelection;
-      }
-    } else {
-      this.options.allowClear = true;
-    }
-
     if(this.initialPd) {
       this.npnId = this.initialPd;
     }
 
     if(this.debug) {
-      this.logger.info(`Init with options: ${JSON.stringify(this.options)}`);
+      this.logger.info(`Init with options: ${JSON.stringify({ maxSelection: this.maxSelection })}`);
       this.logger.info(`Initial PD: ${this.initialPd}`);
     }
 

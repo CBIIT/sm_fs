@@ -90,30 +90,30 @@
         <div class="col-4" *ngIf="!docFundingListCor">
           <div class="field-with-inline-error">
           <label class="form-label fw-semibold">Budget Categories</label>
-          <ng-select2 appUserSelect2Change id="bulk-budget-cat" name="bulkBudgetCategories" [ngModel]="bulkFields.budgetCategories"
-            (appUserSelect2Change)="onUserBulkSelectChange('budgetCategories', $event)"
+          <ng-select appDropdown appUserSelectChange labelForId="bulk-budget-cat" name="bulkBudgetCategories" [ngModel]="bulkFields.budgetCategories"
+            (appUserSelectChange)="onUserBulkSelectChange('budgetCategories', $event)"
             [disabled]="isDoNotPayDecisionSelected(bulkFields.docDecision)"
-            [data]="budgetCategoryOptions" [allowClear]="true"  width="100%">
-          </ng-select2>
+            bindLabel="text" bindValue="id" [items]="budgetCategoryOptions" [clearable]="true" style="width: 100%">
+          </ng-select>
           </div>
         </div>
         <div class="col-4">
           <div class="field-with-inline-error">
           <label class="form-label fw-semibold">DOC Decision</label>
-          <ng-select2 appUserSelect2Change id="bulk-doc-decision" name="bulkDocDecision" [ngModel]="bulkFields.docDecision"
-            (appUserSelect2Change)="onUserBulkSelectChange('docDecision', $event)"
-            [data]="decisionOptions" [allowClear]="true" width="100%">
-          </ng-select2>
+          <ng-select appDropdown appUserSelectChange labelForId="bulk-doc-decision" name="bulkDocDecision" [ngModel]="bulkFields.docDecision"
+            (appUserSelectChange)="onUserBulkSelectChange('docDecision', $event)"
+            bindLabel="text" bindValue="id" [items]="decisionOptions" [clearable]="true" style="width: 100%">
+          </ng-select>
           </div>
         </div>
         <div class="col-4">
           <div class="field-with-inline-error">
           <label class="form-label fw-semibold">DOC / NCI Selection</label>
-          <ng-select2 appUserSelect2Change id="bulk-doc-nci-sel" name="bulkDocNciSelection" [ngModel]="bulkFields.docNciSelection"
-            (appUserSelect2Change)="onUserBulkSelectChange('docNciSelection', $event)"
+          <ng-select appDropdown appUserSelectChange labelForId="bulk-doc-nci-sel" name="bulkDocNciSelection" [ngModel]="bulkFields.docNciSelection"
+            (appUserSelectChange)="onUserBulkSelectChange('docNciSelection', $event)"
             [disabled]="isDoNotPayDecisionSelected(bulkFields.docDecision)"
-            [data]="docNciOptions" [allowClear]="true" width="100%">
-          </ng-select2>
+            bindLabel="text" bindValue="id" [items]="docNciOptions" [clearable]="true" style="width: 100%">
+          </ng-select>
           </div>
         </div>
       </div>
@@ -122,21 +122,21 @@
         <div class="col-4">
           <div class="field-with-inline-error">
           <label class="form-label fw-semibold">2Yr R01</label>
-          <ng-select2 appUserSelect2Change id="bulk-annual-r01" name="bulkAnnualFundingR01" [ngModel]="bulkFields.annualFundingR01"
-            (appUserSelect2Change)="onUserBulkSelectChange('annualFundingR01', $event)"
+          <ng-select appDropdown appUserSelectChange labelForId="bulk-annual-r01" name="bulkAnnualFundingR01" [ngModel]="bulkFields.annualFundingR01"
+            (appUserSelectChange)="onUserBulkSelectChange('annualFundingR01', $event)"
             [disabled]="isDoNotPayDecisionSelected(bulkFields.docDecision)"
-            [data]="yesNoOptions" [allowClear]="true" width="100%">
-          </ng-select2>
+            bindLabel="text" bindValue="id" [items]="yesNoOptions" [clearable]="true" style="width: 100%">
+          </ng-select>
           </div>
         </div>
         <div class="col-4" *ngIf="!docFundingListCor">
           <div class="field-with-inline-error">
           <label class="form-label fw-semibold">Annual or MYF</label>
-          <ng-select2 appUserSelect2Change id="bulk-annual-myf" name="bulkAnnualOrMyf" [ngModel]="bulkFields.annualOrMyf"
-            (appUserSelect2Change)="onUserBulkSelectChange('annualOrMyf', $event)"
+          <ng-select appDropdown appUserSelectChange labelForId="bulk-annual-myf" name="bulkAnnualOrMyf" [ngModel]="bulkFields.annualOrMyf"
+            (appUserSelectChange)="onUserBulkSelectChange('annualOrMyf', $event)"
             [disabled]="isDoNotPayDecisionSelected(bulkFields.docDecision)"
-            [data]="annualMyfOptions" [allowClear]="true" width="100%">
-          </ng-select2>
+            bindLabel="text" bindValue="id" [items]="annualMyfOptions" [clearable]="true" style="width: 100%">
+          </ng-select>
           </div>
         </div>
       </div>
@@ -192,11 +192,10 @@
 
         <ng-template #budgetCatRenderer let-data="adtData">
           <div class="field-with-inline-error">
-            <ng-select2 appUserSelect2Change [id]="'bcat-' + data.applId" [ngModel]="data.budgetCategories"
-              (appUserSelect2Change)="onUserRowSelectChange(data, 'budgetCategories', $event)"
-              [disabled]="isDoNotPayDecisionSelected(data.docDecision)" [data]="getBudgetCategoryOptionsForRow(data)"
-              width="100%">
-            </ng-select2>
+            <ng-select appDropdown appUserSelectChange [labelForId]="'bcat-' + data.applId" [ngModel]="data.budgetCategories"
+              (appUserSelectChange)="onUserRowSelectChange(data, 'budgetCategories', $event)"
+              [disabled]="isDoNotPayDecisionSelected(data.docDecision)" bindLabel="text" bindValue="id" [items]="getBudgetCategoryOptionsForRow(data)" style="width: 100%">
+            </ng-select>
             <div *ngIf="getBudgetCategoryStatus(data) === 'loading' && showSaveProgressMessages" class="small">Loading Budget Categories…</div>
             <div *ngIf="getBudgetCategoryStatus(data) === 'error'" class="text-danger small">
               {{ getBudgetCategoryErrorMessage(data) }}
@@ -214,10 +213,10 @@
 
         <ng-template #docDecisionRenderer let-data="adtData">
           <div class="field-with-inline-error">
-            <ng-select2 appUserSelect2Change [id]="'ddec-' + data.applId" [ngModel]="data.docDecision"
-              (appUserSelect2Change)="onUserRowSelectChange(data, 'docDecision', $event)"
-              [data]="getDocDecisionOptionsForRow(data)" width="100%">
-            </ng-select2>
+            <ng-select appDropdown appUserSelectChange [labelForId]="'ddec-' + data.applId" [ngModel]="data.docDecision"
+              (appUserSelectChange)="onUserRowSelectChange(data, 'docDecision', $event)"
+              bindLabel="text" bindValue="id" [items]="getDocDecisionOptionsForRow(data)" style="width: 100%">
+            </ng-select>
             <div *ngIf="hasMandatoryFieldError(data, 'docDecision')" class="text-danger small validation-inline-error">
               {{ getMandatoryFieldErrorMessage('DOC Decision') }}
             </div>
@@ -226,10 +225,10 @@
 
         <ng-template #docNciSelRenderer let-data="adtData">
           <div class="field-with-inline-error">
-            <ng-select2 appUserSelect2Change [id]="'dnci-' + data.applId" [ngModel]="data.docNciSelection"
-              (appUserSelect2Change)="onUserRowSelectChange(data, 'docNciSelection', $event)"
-              [disabled]="isDoNotPayDecisionSelected(data.docDecision)" [data]="docNciOptions" width="100%">
-            </ng-select2>
+            <ng-select appDropdown appUserSelectChange [labelForId]="'dnci-' + data.applId" [ngModel]="data.docNciSelection"
+              (appUserSelectChange)="onUserRowSelectChange(data, 'docNciSelection', $event)"
+              [disabled]="isDoNotPayDecisionSelected(data.docDecision)" bindLabel="text" bindValue="id" [items]="docNciOptions" style="width: 100%">
+            </ng-select>
             <div *ngIf="hasMandatoryFieldError(data, 'docNciSelection')" class="text-danger small validation-inline-error">
               {{ getMandatoryFieldErrorMessage('DOC/NCI Selection') }}
             </div>
@@ -238,10 +237,10 @@
 
         <ng-template #annualR01Renderer let-data="adtData">
           <div class="field-with-inline-error">
-            <ng-select2 appUserSelect2Change [id]="'ar01-' + data.applId" [ngModel]="data.annualFundingR01"
-              (appUserSelect2Change)="onUserRowSelectChange(data, 'annualFundingR01', $event)"
-              [disabled]="isDoNotPayDecisionSelected(data.docDecision)" [data]="yesNoOptions" width="100%">
-            </ng-select2>
+            <ng-select appDropdown appUserSelectChange [labelForId]="'ar01-' + data.applId" [ngModel]="data.annualFundingR01"
+              (appUserSelectChange)="onUserRowSelectChange(data, 'annualFundingR01', $event)"
+              [disabled]="isDoNotPayDecisionSelected(data.docDecision)" bindLabel="text" bindValue="id" [items]="yesNoOptions" style="width: 100%">
+            </ng-select>
             <div *ngIf="hasMandatoryFieldError(data, 'annualFundingR01')" class="text-danger small validation-inline-error">
               {{ getMandatoryFieldErrorMessage('2Yr R01') }}
             </div>
@@ -250,10 +249,10 @@
 
         <ng-template #annualMyfRenderer let-data="adtData">
           <div class="field-with-inline-error">
-            <ng-select2 appUserSelect2Change [id]="'amyf-' + data.applId" [ngModel]="data.annualOrMyf"
-              (appUserSelect2Change)="onUserRowSelectChange(data, 'annualOrMyf', $event)"
-              [disabled]="isDoNotPayDecisionSelected(data.docDecision)" [data]="annualMyfOptions" width="100%">
-            </ng-select2>
+            <ng-select appDropdown appUserSelectChange [labelForId]="'amyf-' + data.applId" [ngModel]="data.annualOrMyf"
+              (appUserSelectChange)="onUserRowSelectChange(data, 'annualOrMyf', $event)"
+              [disabled]="isDoNotPayDecisionSelected(data.docDecision)" bindLabel="text" bindValue="id" [items]="annualMyfOptions" style="width: 100%">
+            </ng-select>
             <div *ngIf="hasMandatoryFieldError(data, 'annualOrMyf')" class="text-danger small validation-inline-error">
               {{ getMandatoryFieldErrorMessage('Annual or MYF') }}
             </div>

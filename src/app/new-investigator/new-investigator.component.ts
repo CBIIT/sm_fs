@@ -1,7 +1,7 @@
 import { Component, OnInit } from '@angular/core';
 import { RequestModel } from '../model/request/request-model';
 import { NGXLogger } from 'ngx-logger';
-import { Select2OptionData } from 'ng-select2';
+import { DropdownOption } from '../shared/dropdown-option';
 
 @Component({
   selector: 'app-new-investigator',
@@ -9,7 +9,7 @@ import { Select2OptionData } from 'ng-select2';
   styleUrls: ['./new-investigator.component.css']
 })
 export class NewInvestigatorComponent implements OnInit {
-  data: Select2OptionData[];
+  data: DropdownOption[];
 
   get model(): RequestModel {
     return this.requestModel;

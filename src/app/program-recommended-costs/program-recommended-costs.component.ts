@@ -18,7 +18,7 @@ import { PRC_DISPLAY_FORMAT } from './program-recommended-costs-model';
 import { NgForm } from '@angular/forms';
 import { FundingSourceComponent } from '../funding-source/funding-source.component';
 import { Alert } from '../alert-billboard/alert';
-import { Select2OptionData } from 'ng-select2';
+import { DropdownOption } from '../shared/dropdown-option';
 
 @Component({
   selector: 'app-program-recommended-costs',
@@ -46,7 +46,7 @@ export class ProgramRecommendedCostsComponent implements OnInit, OnDestroy, Afte
   @ViewChild('prcForm', { static: false }) prcForm: NgForm;
   @ViewChild(FundingSourceComponent) fsc: FundingSourceComponent;
   alerts: Alert[] = [];
-  recommendedFutureYearsData: Select2OptionData[] = [
+  recommendedFutureYearsData: DropdownOption[] = [
     { id: '0', text: '0' },
     { id: '1', text: '1' },
     { id: '2', text: '2' },

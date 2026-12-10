@@ -32,6 +32,6 @@ a.hide-advance:after {
     margin-left: .2rem;
 }
 
-::ng-deep .select2-container .selection .select2-selection {
+::ng-deep .ng-select .ng-select-container {
   min-width: 100px !important;
 }

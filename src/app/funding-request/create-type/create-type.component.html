@@ -5,13 +5,12 @@
     <!--    <label for="oefia-type">OEFIA Type</label>-->
     <label for="create_type">Create Type</label>
 
-    <ng-select2
-      id="create_type"
-      [allowClear]="true"
-      [data]="data"
+    <ng-select appDropdown
+      labelForId="create_type"
+      [clearable]="true"
+      bindLabel="text" bindValue="id" [items]="data"
       [(ngModel)]="selectedValue">
-      <option></option>
-    </ng-select2>
+    </ng-select>
     <div
       class="text-danger mt-1"
       *ngIf="required && noCreateType()">

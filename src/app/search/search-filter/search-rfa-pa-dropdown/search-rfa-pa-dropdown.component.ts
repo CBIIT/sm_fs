@@ -1,8 +1,8 @@
 import { Component, Input, OnInit } from '@angular/core';
 import { ControlContainer, NgForm } from '@angular/forms';
 import { CancerActivityControllerService } from '@cbiit/i2erefws-lib';
-import { Select2OptionData } from 'ng-select2';
-import { Options } from 'select2';
+import { DropdownOption } from '../../../shared/dropdown-option';
+
 
 @Component({
   selector: 'app-search-rfa-pa-dropdown',
@@ -17,13 +17,13 @@ export class SearchRfaPaDropdownComponent implements OnInit {
   @Input()
   parentForm: NgForm; // optional
 
-  data: Array<Select2OptionData>;
-  options: Options = {};
+  data: Array<DropdownOption>;
+
 
   ngOnInit(): void {
     this.caService.getRfaPaNoticesList().subscribe(
       result => {
-        const rfapaResults: Array<Select2OptionData> = [];
+        const rfapaResults: Array<DropdownOption> = [];
         for (const entry of result) {
           rfapaResults.push({
             id: entry.noticeNumber, text: entry.noticeNumber

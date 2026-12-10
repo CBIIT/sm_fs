@@ -1,14 +1,14 @@
 <label for="t4-select-1">{{ label }}</label>
 
-<ng-select2
-  id="t4-select-1"
+<ng-select appDropdown
+  labelForId="t4-select-1"
   name="conversionMech"
   #conversionMech="ngModel"
   [(ngModel)]="selectedValue"
-  [allowClear]="true"
-  [data]="conversionActivityCodes"
+  [clearable]="true"
+  bindLabel="text" bindValue="id" [items]="conversionActivityCodes"
   [required]="true">
-</ng-select2>
+</ng-select>
 <div
   class="text-danger mt-1"
   *ngIf="conversionMech.errors?.required && (conversionMech.touched || parentForm?.submitted)">

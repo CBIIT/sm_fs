@@ -29,15 +29,14 @@
     </div>
     <div class="form-group col-6 col-md-6">
       <label for="request-status-select">Request Status</label>
-      <ng-select2
-        id="request-status-select"
+      <ng-select [multiple]="true" appDropdown
+        labelForId="request-status-select"
         name="fundingRequestStatus"
         ngModel
         #fundingRequestStatus="ngModel"
-        [allowClear]="true"
-        [options]="statusOptions"
-        [data]="requestStatusList">
-      </ng-select2>
+        [clearable]="true"
+        bindLabel="text" bindValue="id" [items]="requestStatusList">
+      </ng-select>
     </div>
   </div>
   <div class="row form-group" [hidden]="!(searchType === 'FR') || !isFundingRequestPendingApproval">
@@ -50,16 +49,15 @@
   <div class="row form-group" [hidden]="!(searchType === 'FP')">
     <div class="form-group col-6 col-md-6">
       <label for="plan-status-select">Plan Status</label>
-      <ng-select2
-        id="plan-status-select"
+      <ng-select [multiple]="true" appDropdown
+        labelForId="plan-status-select"
         name="fundingPlanStatus"
         ngModel
         #fundingPlanStatus="ngModel"
-        [allowClear]="true"
-        [options]="statusOptions"
-        [data]="requestStatusList"
+        [clearable]="true"
+        bindLabel="text" bindValue="id" [items]="requestStatusList"
       >
-      </ng-select2>
+      </ng-select>
     </div>
     <div class="col-3 col-md-3">
       <app-search-rfa-pa-dropdown [parentForm]="searchForm"></app-search-rfa-pa-dropdown>
@@ -149,13 +147,13 @@
     </div>
     <div class="col-md-6 col-lg-6">
       <label for="cost-center">Cost Center</label>
-      <ng-select2
-        id="cost-center"
+      <ng-select appDropdown
+        labelForId="cost-center"
         name="costCenter"
         ngModel
-        [allowClear]="true"
-        [data]="costCenterList">
-      </ng-select2>
+        [clearable]="true"
+        bindLabel="text" bindValue="id" [items]="costCenterList">
+      </ng-select>
     </div>
   </div>
 

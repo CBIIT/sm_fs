@@ -40,14 +40,14 @@ function emptyListDetail(): any {
 }
 
 @Directive({
-  selector: 'ng-select2',
+  selector: 'ng-select',
   providers: [{
     provide: NG_VALUE_ACCESSOR,
-    useExisting: forwardRef(() => Select2TestValueAccessor),
+    useExisting: forwardRef(() => SelectTestValueAccessor),
     multi: true
   }]
 })
-class Select2TestValueAccessor implements ControlValueAccessor {
+class SelectTestValueAccessor implements ControlValueAccessor {
   writeValue(): void {}
   registerOnChange(): void {}
   registerOnTouched(): void {}
@@ -1221,7 +1221,7 @@ describe('FundingListsComponent FS-2343 decision lock (rendered template)', () =
     expect(fixture.nativeElement.querySelector('.confirm-btn')).toBeNull();
     expect(fixture.nativeElement.textContent).not.toContain('Bulk Decision');
     expect(fixture.nativeElement.textContent).toContain('Pending Review');
-    expect(fixture.nativeElement.querySelector('#view-doc-type')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('ng-select[labelForId="view-doc-type"]')).not.toBeNull();
     expect(fixture.nativeElement.textContent).toContain('View PDF');
     expect(component.canViewPdf).toBeTrue();
   });
@@ -1302,7 +1302,7 @@ describe('FundingListsComponent FS-2408 grant-number filter (rendered template)'
     fundingSubmissionsServiceSpy.getListDetail.and.returnValue(of(emptyListDetail()));
 
     await TestBed.configureTestingModule({
-      declarations: [FundingListsComponent, Select2TestValueAccessor],
+      declarations: [FundingListsComponent, SelectTestValueAccessor],
       imports: [FormsModule, RouterTestingModule, NgbTooltipModule, NgbAlertModule],
       schemas: [NO_ERRORS_SCHEMA],
       providers: [

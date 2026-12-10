@@ -32,15 +32,14 @@
     </div>
     <div class="col-lg-4">
       <label class="form-label fw-semibold">List Name</label>
-      <ng-select2 id="selectionDate" name="selectionDate" [(ngModel)]="selectedSelectionDate"
-        [data]="selectionDateOptions" [allowClear]="true" width="100%">
-      </ng-select2>
+      <ng-select appDropdown labelForId="selectionDate" name="selectionDate" [(ngModel)]="selectedSelectionDate"
+        bindLabel="text" bindValue="id" [items]="selectionDateOptions" [clearable]="true" style="width: 100%">
+      </ng-select>
     </div>
     <div class="col-lg-4">
       <label class="form-label fw-semibold">List ID</label>
-      <ng-select2 id="listId" name="listId" [(ngModel)]="listIdFilter" [data]="listIdOptions" [allowClear]="true"
-        width="100%">
-      </ng-select2>
+      <ng-select appDropdown labelForId="listId" name="listId" [(ngModel)]="listIdFilter" bindLabel="text" bindValue="id" [items]="listIdOptions" [clearable]="true" style="width: 100%">
+      </ng-select>
     </div>
   </div>
 
@@ -48,9 +47,9 @@
   <div class="row form-group">
     <div class="col-lg-4">
       <label class="form-label fw-semibold">List Status</label>
-      <ng-select2 id="listStatus" name="listStatus" [(ngModel)]="selectedListStatus" [data]="listStatusOptions"
-        [allowClear]="true" width="100%">
-      </ng-select2>
+      <ng-select appDropdown labelForId="listStatus" name="listStatus" [(ngModel)]="selectedListStatus" bindLabel="text" bindValue="id" [items]="listStatusOptions"
+        [clearable]="true" style="width: 100%">
+      </ng-select>
     </div>
     <div class="col-lg-4">
       <lib-doc-dropdown [name]="'doc'" [lockedDocs]="userDocs" label="DOC" [selectedValue]="selectedDocs"

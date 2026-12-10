@@ -14,7 +14,7 @@ import { BulkEditComponent } from './bulk-edit.component';
 import { FundingSubmDropdownLookupService } from '../../funding-subm-dropdown-lookup.service';
 import { AppUserSessionService } from '../../../service/app-user-session.service';
 import { roleNames } from '../../../service/role-names';
-import { UserSelect2ChangeDirective } from '../../user-select2-change.directive';
+import { UserSelectChangeDirective } from '../../user-select-change.directive';
 import { FUNDING_WRITE_RECOVERY_STORAGE, FundingWriteRecoveryService } from '../../funding-write-recovery.service';
 import { MemoryStorage } from '../../testing/memory-storage';
 import { FundingSaveProgressService } from '../../funding-save-progress.service';
@@ -23,18 +23,18 @@ import { FundingSaveOverlayComponent } from '../../funding-save-overlay.componen
 import { fundingSaveNavigationGuard } from '../../funding-save-navigation.guard';
 
 @Component({
-  selector: 'ng-select2',
+  selector: 'ng-select',
   template: '',
   providers: [{
     provide: NG_VALUE_ACCESSOR,
-    useExisting: forwardRef(() => FakeNgSelect2Component),
+    useExisting: forwardRef(() => FakeNgSelectComponent),
     multi: true
   }]
 })
-class FakeNgSelect2Component implements ControlValueAccessor {
-  @Input() id = '';
-  @Input() data: any[] = [];
-  @Input() allowClear = false;
+class FakeNgSelectComponent implements ControlValueAccessor {
+  @Input('labelForId') id = '';
+  @Input('items') data: any[] = [];
+  @Input('clearable') allowClear = false;
   @Input() width = '';
 
   writeValue(_value: any): void {}
@@ -45,7 +45,7 @@ class FakeNgSelect2Component implements ControlValueAccessor {
 
 // Bulk Edit Budget Categories CODE-vs-NAME Mismatch fix (2026-08-25): the per-row
 // `budgetCategories` field on `this.rows` must be seeded from the grant's `budgetCategoryCode`
-// (CODE), not the NAME-valued `budgetCategories` the main grid displays — the per-row Select2
+// (CODE), not the NAME-valued `budgetCategories` the main grid displays — the per-row ng-select
 // dropdown's options (`budgetCategoryOptions`) are keyed by CODE, so a NAME value never matches
 // an option and renders blank. Worse, an unedited row's save sends whatever is in
 // `row.budgetCategories` verbatim to `bulkUpdateListGrants()`, and the backend's
@@ -140,7 +140,7 @@ describe('BulkEditComponent', () => {
 
     await TestBed.configureTestingModule({
       imports: [FormsModule, NgbTooltipModule],
-      declarations: [BulkEditComponent, FakeNgSelect2Component, UserSelect2ChangeDirective, FundingSaveOverlayComponent],
+      declarations: [BulkEditComponent, FakeNgSelectComponent, UserSelectChangeDirective, FundingSaveOverlayComponent],
       schemas: [NO_ERRORS_SCHEMA],
       providers: [
         { provide: Router, useValue: jasmine.createSpyObj('Router', ['navigate']) },
@@ -198,11 +198,11 @@ describe('BulkEditComponent', () => {
     let first: Subject<any>;
     let second: Subject<any>;
 
-    function renderBudgetCell(row: any): { view: any; select: FakeNgSelect2Component } {
+    function renderBudgetCell(row: any): { view: any; select: FakeNgSelectComponent } {
       const container = fixture.debugElement.query(By.css('table')).injector.get(ViewContainerRef);
       const view = container.createEmbeddedView(component.budgetCatRenderer, { adtData: row });
       view.detectChanges();
-      const element = view.rootNodes[0].querySelector('ng-select2');
+      const element = view.rootNodes[0].querySelector('ng-select');
       return { view, select: (getDebugNode(element) as DebugElement).componentInstance };
     }
 

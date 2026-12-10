@@ -1,7 +1,7 @@
 import { AfterViewInit, Component, Input, OnInit, ViewChild } from '@angular/core';
 import { ControlContainer, NgForm, NgModel } from "@angular/forms";
-import { Select2OptionData } from "ng-select2";
-import { Options } from "select2";
+import { DropdownOption } from '../../../shared/dropdown-option';
+
 import { NGXLogger } from "ngx-logger";
 import { openNewWindow } from "../../../utils/utils";
 import { FsLookupControllerService } from "@cbiit/i2efsws-lib";
@@ -23,8 +23,8 @@ export class SearchFundingRequestTypeComponent implements OnInit, AfterViewInit 
 
   selectionMap: Map<string, string[]> = new Map<string, string[]>();
   requestTypes: SearchFundingRequestTypesDto[] = [];
-  data: Array<Select2OptionData>;
-  options: Options;
+  data: Array<DropdownOption>;
+
 
   constructor(private logger: NGXLogger,
               private fsLookupControllerService: FsLookupControllerService) { }
@@ -37,8 +37,7 @@ export class SearchFundingRequestTypeComponent implements OnInit, AfterViewInit 
   }
 
   ngOnInit(): void {
-    this.options = {
-    };
+
 
     this.fsLookupControllerService.getSearchRequestTypes().subscribe(
       result => {
@@ -62,7 +61,7 @@ export class SearchFundingRequestTypeComponent implements OnInit, AfterViewInit 
   prepareData(list: SearchFundingRequestTypesDto[]): void {
 
     this.selectionMap.clear();
-    const selectionData = new Array<Select2OptionData>();
+    const selectionData = new Array<DropdownOption>();
 
     // Create a list of selectable items
     list.forEach(t => {

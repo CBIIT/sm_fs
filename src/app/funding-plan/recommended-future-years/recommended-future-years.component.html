@@ -1,13 +1,12 @@
 <span [ngModelGroup]="'' + applId">
-<ng-select2
-  [allowClear]="true"
-  [data]="data"
+<ng-select appDropdown
+  [clearable]="true"
+  bindLabel="text" bindValue="id" [items]="data"
   [(ngModel)]="selectedValue"
   [name]="'recommendedFutureYears_' + index"
   #rfy="ngModel"
   [required]="required">
-  <option></option>
-</ng-select2>
+</ng-select>
 </span>
 <div
   class="text-danger mt-1"

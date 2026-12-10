@@ -14,7 +14,13 @@
       </label>
     </div>
   </div>
-  <ng-select2 [id]="name" [name]="name" [data]="pdNames" [(ngModel)]="selectedValue" [allowClear]="true"
-    [options]="options">
-  </ng-select2>
+  <ng-select appDropdown [labelForId]="name" [name]="name" bindLabel="text" bindValue="id" [items]="pdNames" [(ngModel)]="selectedValue" [clearable]="true">
+    <ng-template ng-option-tmp let-item="item">
+      <span>{{item.pdNameCode}}</span>
+      <div class="secondary-info" *ngIf="activeCayOnly ? item.activeCayCodes : item.cayCodes">
+        Cancer Activities: {{activeCayOnly ? item.activeCayCodes : item.cayCodes}}
+      </div>
+    </ng-template>
+    <ng-template ng-label-tmp let-item="item">{{item.pdNameCode}}</ng-template>
+  </ng-select>
 </div>

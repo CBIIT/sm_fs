@@ -7,7 +7,7 @@ import {
   GmActiveSpecialistsDto,
   GmInfoDto
 } from '@cbiit/i2efsws-lib';
-import { Select2OptionData } from 'ng-select2';
+import { DropdownOption } from '../../../shared/dropdown-option';
 import { NGXLogger } from 'ngx-logger';
 import { Subscription } from 'rxjs';
 import { FundingRequestIntegrationService } from 'src/app/funding-request/integration/integration.service';
@@ -27,7 +27,7 @@ export class FpGrantManagementComponent implements OnInit, OnDestroy {
 
   options: any = {};
   specialistMap: Map<number, GmActiveSpecialistsDto> = new Map<number, GmActiveSpecialistsDto>();
-  specialists: Select2OptionData[];
+  specialists: DropdownOption[];
   requestSubcription: Subscription;
   proposedGrants: FundingPlanGrantsDto[];
 

@@ -1,18 +1,17 @@
 <div class="form-group">
   <label [for]="name">{{label}}</label>
-  <ng-select2
-    [id]="name"
+  <ng-select appDropdown
+    [labelForId]="name"
     [name]="name"
     #fundingRequestDoc="ngModel"
     ngModel
-    [allowClear]="true"
-    [data]="data"
-    [options]="options"
+    [clearable]="true"
+    bindLabel="text" bindValue="id" [items]="data"
     [ngClass]="{'is-invalid': (!fundingRequestDoc.valid && (fundingRequestDoc.touched || (form && form.submitted)))}"
     [required]="required"
     [ngModelOptions]="{updateOn: 'change'}"
     >
-  </ng-select2>
+  </ng-select>
   <div
     class="text-danger mt-1"
     *ngIf="fundingRequestDoc.errors?.required && (fundingRequestDoc.touched || (form && form.submitted))">

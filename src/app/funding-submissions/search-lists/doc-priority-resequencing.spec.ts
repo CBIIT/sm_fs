@@ -6,7 +6,7 @@ import { HttpClient } from '@angular/common/http';
 import { EMPTY, Observable, of, Subject, throwError } from 'rxjs';
 import { NGXLogger } from 'ngx-logger';
 import { NgbModal, NgbTooltipModule } from '@ng-bootstrap/ng-bootstrap';
-import { NgSelect2Module } from 'ng-select2';
+import { NgSelectModule } from '@ng-select/ng-select';
 import { AppPropertiesService, LoaderService } from '@cbiit/i2ecui-lib';
 import {
   FundingSubmJustificationDto, FundingSubmListStatusHistoryDto, FundingSubmissionBulkEditRequestDto,
@@ -22,7 +22,7 @@ import { FUNDING_WRITE_RECOVERY_STORAGE, FundingWriteRecoveryService } from '../
 import { FundingSaveProgressService } from '../funding-save-progress.service';
 import { MemoryStorage } from '../testing/memory-storage';
 import { installDataTables } from '../testing/install-datatables';
-import { UserSelect2ChangeDirective } from '../user-select2-change.directive';
+import { UserSelectChangeDirective } from '../user-select-change.directive';
 import { GrantDetailComponent } from './grant-detail/grant-detail.component';
 import { SearchListsComponent } from './search-lists.component';
 
@@ -126,8 +126,8 @@ describe('FS-2516 same-page DOC Priority resequencing', () => {
     properties.getProperty.and.returnValue('http://example/');
 
     await TestBed.configureTestingModule({
-      imports: [FormsModule, RouterTestingModule, NgSelect2Module, NgbTooltipModule],
-      declarations: [SearchListsComponent, GrantDetailComponent, UserSelect2ChangeDirective],
+      imports: [FormsModule, RouterTestingModule, NgSelectModule, NgbTooltipModule],
+      declarations: [SearchListsComponent, GrantDetailComponent, UserSelectChangeDirective],
       schemas: [NO_ERRORS_SCHEMA],
       providers: [
         { provide: FundingSubmissionsService, useValue: funding },

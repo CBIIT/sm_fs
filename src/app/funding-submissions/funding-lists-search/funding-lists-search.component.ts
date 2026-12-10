@@ -6,7 +6,7 @@ import { NGXLogger } from 'ngx-logger';
 import { Observable, of, Subject } from 'rxjs';
 import { catchError, timeout } from 'rxjs/operators';
 import { DataTableDirective } from 'angular-datatables';
-import { Select2OptionData } from 'ng-select2';
+import { DropdownOption } from '../../shared/dropdown-option';
 import { LoaderService, PdCaIntegratorService as LibPdCaIntegratorService } from '@cbiit/i2ecui-lib';
 import {
   FundingSubmissionsService,
@@ -52,9 +52,9 @@ export class FundingListsSearchComponent implements OnInit, AfterViewInit, OnDes
   private defaultPendingReviewApplied = false;
   private readonly INIT_API_TIMEOUT_MS = 15000;
 
-  selectionDateOptions: Select2OptionData[] = [];
-  listIdOptions: Select2OptionData[] = [];
-  listStatusOptions: Select2OptionData[] = [];
+  selectionDateOptions: DropdownOption[] = [];
+  listIdOptions: DropdownOption[] = [];
+  listStatusOptions: DropdownOption[] = [];
 
   private searchCriteria: FundingSubmissionListSearchCriteriaDto = {};
   // FS-2033: retain the latest normalized DataTables sort context so the export request can reproduce

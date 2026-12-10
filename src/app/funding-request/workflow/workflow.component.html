@@ -34,9 +34,9 @@
     <div class="col-md-4 col-lg-4" *ngIf="isApprover()">
         <div class="form-group">
             <label for="workflow-action">Action</label>
-            <ng-select2 id="workflow-action" name="workflowAction" [(ngModel)]="selectedWorkflowAction"
-                (ngModelChange)="onActionChange($event)" [allowClear]="true" [data]="workflowActions">
-            </ng-select2>
+            <ng-select appDropdown labelForId="workflow-action" name="workflowAction" [(ngModel)]="selectedWorkflowAction"
+                (ngModelChange)="onActionChange($event)" [clearable]="true" bindLabel="text" bindValue="id" [items]="workflowActions">
+            </ng-select>
             <div class="text-danger mt-1" *ngIf="(validationError?.action_missing)">
                 Action is required
             </div>
@@ -47,9 +47,8 @@
         <div class="form-group">
             <label for="req-add-approvers">{{addApproverLabel}} <span class="optional"
                     *ngIf="!newApproverRequired">(optional)</span></label>
-            <ng-select2 id="req-add-approvers" [(ngModel)]="selectedValue" [allowClear]="false" [options]="options">
-                <option></option>
-            </ng-select2>
+            <ng-select bindLabel="text" bindValue="id" [items]="searchOptions$ | async" [typeahead]="searchTerms" [minTermLength]="2" appDropdown labelForId="req-add-approvers" [(ngModel)]="selectedValue" [clearable]="false">
+            </ng-select>
             <div class="text-danger mt-1" *ngIf="(validationError?.approver_missing)">
                 New approver is required
             </div>

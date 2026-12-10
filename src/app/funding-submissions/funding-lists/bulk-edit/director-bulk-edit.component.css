@@ -41,7 +41,7 @@
   box-sizing: border-box;
 }
 
-:host ::ng-deep .dataTables_wrapper table.dataTable td .select2-container,
+:host ::ng-deep .dataTables_wrapper table.dataTable td .ng-select,
 :host ::ng-deep .dataTables_wrapper table.dataTable td textarea {
   width: 100% !important;
 }

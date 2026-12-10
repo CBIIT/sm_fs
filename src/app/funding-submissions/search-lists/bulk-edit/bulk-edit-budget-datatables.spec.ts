@@ -6,7 +6,7 @@ import { AppPropertiesService } from '@cbiit/i2ecui-lib';
 import { FundingSubmissionsService } from '@cbiit/i2efsws-lib';
 import { NgbModal, NgbTooltipModule } from '@ng-bootstrap/ng-bootstrap';
 import { DataTablesModule } from 'angular-datatables';
-import { Select2OptionData } from 'ng-select2';
+import { DropdownOption } from '../../../shared/dropdown-option';
 import { NGXLogger } from 'ngx-logger';
 import { of, Subject } from 'rxjs';
 
@@ -15,18 +15,18 @@ import { FundingSubmDropdownLookupService } from '../../funding-subm-dropdown-lo
 import { FUNDING_WRITE_RECOVERY_STORAGE } from '../../funding-write-recovery.service';
 import { installDataTables } from '../../testing/install-datatables';
 import { MemoryStorage } from '../../testing/memory-storage';
-import { UserSelect2ChangeDirective } from '../../user-select2-change.directive';
+import { UserSelectChangeDirective } from '../../user-select-change.directive';
 import { BulkEditComponent } from './bulk-edit.component';
 
 @Component({
-  selector: 'ng-select2',
+  selector: 'ng-select',
   template: '<span class="selected-label">{{ label }}</span>',
-  providers: [{ provide: NG_VALUE_ACCESSOR, useExisting: forwardRef(() => DataTableSelect2Stub), multi: true }]
+  providers: [{ provide: NG_VALUE_ACCESSOR, useExisting: forwardRef(() => DataTableSelectStub), multi: true }]
 })
-class DataTableSelect2Stub implements ControlValueAccessor {
-  @Input() data: Select2OptionData[] = [];
-  @Input() id = '';
-  @Input() allowClear = false;
+class DataTableSelectStub implements ControlValueAccessor {
+  @Input('items') data: DropdownOption[] = [];
+  @Input('labelForId') id = '';
+  @Input('clearable') allowClear = false;
   @Input() width = '';
   @HostBinding('attr.data-select-id') get selectId(): string { return this.id; }
   value: string;
@@ -78,7 +78,7 @@ describe('FS-2533 real Bulk Edit DataTable rendering', () => {
 
     await TestBed.configureTestingModule({
       imports: [FormsModule, NgbTooltipModule, DataTablesModule],
-      declarations: [BulkEditComponent, DataTableSelect2Stub, UserSelect2ChangeDirective],
+      declarations: [BulkEditComponent, DataTableSelectStub, UserSelectChangeDirective],
       schemas: [NO_ERRORS_SCHEMA],
       providers: [
         { provide: Router, useValue: jasmine.createSpyObj('Router', ['navigate']) },

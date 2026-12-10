@@ -1,7 +1,6 @@
 <div class="form-group">
     <label for="search-pool-select">Search Within</label>
-    <ng-select2  id="search-pool-select" [allowClear]="true" [(ngModel)]="selectedValue">
-        <option value=""></option>
-        <option *ngFor="let searchPool of searchPools" [value]="searchPool.key" > {{searchPool.value}}</option> 
-   </ng-select2>
+    <ng-select appDropdown  labelForId="search-pool-select" [clearable]="true" [(ngModel)]="selectedValue">
+        <ng-option *ngFor="let searchPool of searchPools" [value]="searchPool.key" > {{searchPool.value}}</ng-option>
+   </ng-select>
 </div>

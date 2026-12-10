@@ -67,13 +67,41 @@ ngb-datepicker-navigation {
     background-color: #f4f5f6;
 }
 
-select:required:not(:focus) ~ span.select2-container .selection .select2-selection {
+ng-select .ng-select-container {
   border-color: #a3a6ad;
 }
 
-select.is-invalid ~ span.select2-container .selection .select2-selection,
-select:invalid ~ span.select2-container .selection .select2-selection {
+ng-select.is-invalid .ng-select-container,
+ng-select.ng-invalid.ng-touched .ng-select-container {
     border-color: #a60a3d;
+}
+
+ng-select {
+  width: 100%;
+  min-width: 0;
+}
+
+ng-select .ng-select-container {
+  min-height: calc(1.3em + 0.75rem + 2px);
+  color: #272a2b;
+}
+
+ng-select.ng-select-multiple .ng-select-container .ng-value-container .ng-value {
+  background-color: #e5f6ff;
+  color: #272a2b;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+ng-select.ng-select-focused:not(.ng-select-opened) > .ng-select-container {
+  border-color: #29bfff;
+  box-shadow: 0 0 0 0.2rem rgba(0, 118, 168, 0.25);
+}
+
+.ng-dropdown-panel .ng-dropdown-panel-items .ng-option {
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 /**

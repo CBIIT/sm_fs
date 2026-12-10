@@ -3,7 +3,7 @@ import { FundingRequestFundsSrcDto } from '@cbiit/i2efsws-lib/model/fundingReque
 import { RequestModel } from '../model/request/request-model';
 import { Router } from '@angular/router';
 import { FsRequestControllerService } from '@cbiit/i2efsws-lib';
-import { Options } from 'select2';
+
 import { FundingSourceSynchronizerService } from './funding-source-synchronizer-service';
 import { openNewWindow } from '../utils/utils';
 import { NGXLogger } from 'ngx-logger';
@@ -23,7 +23,7 @@ export class FundingSourceComponent implements OnInit, OnDestroy {
   @Input() label = 'Funding Source';
   @Input() name = 'fundingSourceComponent';
   _selectedValue: number;
-  options: Options;
+
   private lastPd: number;
   private lastCayCode: string;
 

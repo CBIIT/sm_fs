@@ -7,7 +7,7 @@ import { NGXLogger } from 'ngx-logger';
 import { Subject, Subscription } from 'rxjs';
 import { finalize } from 'rxjs/operators';
 import { DataTableDirective } from 'angular-datatables';
-import { Select2OptionData } from 'ng-select2';
+import { DropdownOption } from '../../shared/dropdown-option';
 import { AppPropertiesService, LoaderService } from '@cbiit/i2ecui-lib';
 import { AppUserSessionService } from '../../service/app-user-session.service';
 import { roleNames } from '../../service/role-names';
@@ -79,7 +79,7 @@ export class FundingListsComponent implements OnInit, AfterViewInit, OnDestroy {
   selectedViewDoc: string = null;
   selectedRows = new Map<number, FundingSubmissionListGrantDto>();
 
-  viewDocOptions: Select2OptionData[] = [
+  viewDocOptions: DropdownOption[] = [
     { id: 'AB', text: 'Abstract(s)' },
     { id: 'SS', text: 'Summary Statement(s)' },
     { id: 'both', text: 'Abstract(s) and Summary Statement(s)' },
@@ -131,7 +131,7 @@ export class FundingListsComponent implements OnInit, AfterViewInit, OnDestroy {
   private dragStartX = 0;
   private dragStartScrollLeft = 0;
   private readonly processMenuOutsideClickNamespace = 'click.fundingListsProcessMenuOutside';
-  private readonly dragScrollIgnoreSelector = 'a, button, input, select, textarea, label, thead, th, .dataTables_paginate, .dataTables_paginate *, .dt-paging-button, .select-checkbox, .toggle-details, .process-toggle, .process-option, .select2, .select2-container, .select2-selection, .select2-selection__rendered, .select2-selection__arrow';
+  private readonly dragScrollIgnoreSelector = 'a, button, input, select, textarea, label, thead, th, .dataTables_paginate, .dataTables_paginate *, .dt-paging-button, .select-checkbox, .toggle-details, .process-toggle, .process-option, ng-select, .ng-select-container, .ng-value-container, .ng-arrow-wrapper, .ng-dropdown-panel, .ng-option';
 
   private readonly onHorizontalDragPointerDown = (event: PointerEvent): void => {
     if (!this.dragScrollBodyEl || !this.dragScrollContainerEl) return;

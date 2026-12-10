@@ -1,5 +1,5 @@
 import { Component, EventEmitter, Input, OnInit, Output } from '@angular/core';
-import { Select2OptionData } from 'ng-select2';
+import { DropdownOption } from '../../shared/dropdown-option';
 import { RequestModel } from '../../model/request/request-model';
 import { FundingRequestTypes } from '../../model/request/funding-request-types';
 import { FundingSourceTypes } from '../../model/request/funding-source-types';
@@ -15,7 +15,7 @@ export class CreateTypeComponent implements OnInit {
 
   @Input() required = true;
 
-  data: Array<Select2OptionData> = [];
+  data: Array<DropdownOption> = [];
   private _selectedValue: string;
 
   NO_TCS_ACTION_TYPES = [

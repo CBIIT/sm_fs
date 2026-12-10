@@ -1,7 +1,6 @@
 import { Component, ElementRef, OnInit, ViewChild } from '@angular/core';
 import { Router } from '@angular/router';
-import 'select2';
-import { Options } from 'select2';
+
 import {
   ApplAdminSuppRoutingsDto,
   FsDocOrderControllerService,
@@ -42,7 +41,7 @@ export class Step3Component implements OnInit {
 
 
   public DocTypes: Observable<Array<CgRefCodesDto>>;
-  public options: Options;
+
   public _selectedDocType = '';
   public _docDescription = '';
   justificationUploaded?: Observable<boolean>;

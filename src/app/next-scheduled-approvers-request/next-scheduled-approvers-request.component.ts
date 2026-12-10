@@ -1,6 +1,8 @@
 import { Component, EventEmitter, Input, OnInit, Output } from '@angular/core';
+import { inject } from '@angular/core';
+import { DropdownSearchService } from '../service/dropdown-search.service';
 import { RequestModel } from '../model/request/request-model';
-import { Options } from 'select2';
+
 import { AppUserSessionService } from '../service/app-user-session.service';
 import { CdkDragDrop } from '@angular/cdk/drag-drop';
 import { FsWorkflowControllerService, FundingReqApproversDto } from '@cbiit/i2efsws-lib';
@@ -17,12 +19,16 @@ const addedApproverMap = new Map<number, any>();
   styleUrls: ['./next-scheduled-approvers-request.component.css']
 })
 export class NextScheduledApproversRequestComponent implements OnInit {
+  private readonly dropdownSearch = inject(DropdownSearchService).createSearch('approvers', data =>
+    this.storeData(data).map(user => ({ id: String(user.id), text: user.fullName })));
+  readonly searchTerms = this.dropdownSearch.terms;
+  readonly searchOptions$ = this.dropdownSearch.items$;
 
   @Input() label = 'Add Approver';
   @Input() readonly = false;
   @Output() activeApprover = new EventEmitter<FundingReqApproversDto>();
 
-  options: Options;
+
 
   mainApprovers: FundingReqApproversDto[];
   additionalApprovers: FundingReqApproversDto[];
@@ -68,40 +74,7 @@ export class NextScheduledApproversRequestComponent implements OnInit {
   }
 
   ngOnInit(): void {
-    const callback = this.storeData;
-    this.options = {
-      allowClear: true,
-      minimumInputLength: 2,
-      closeOnSelect: true,
-      placeholder: '',
-      language: {
-        inputTooShort(): string {
-          return '';
-        }
-      },
-      ajax: {
-        url: '/i2efsws/api/v1/fs/lookup/funding-request/approvers/',
-        delay: 500,
-        type: 'POST',
-        data(params): any {
-          return {
-            term: params.term
-          };
-        },
-        processResults(data): any {
-          const data2 = callback(data);
-          return {
-            results: $.map(data2, user => {
-              return {
-                id: user.id,
-                text: user.fullName,
-                user
-              };
-            })
-          };
-        }
-      }
-    };
+
 
     if (!this.requestModel.mainApproverCreated) {
       this.createMainApprovers();

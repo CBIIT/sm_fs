@@ -2,7 +2,7 @@
   display: block;
   overflow-x: hidden;
 }
-::ng-deep lib-doc-dropdown .select2-selection__choice {
+::ng-deep lib-doc-dropdown .ng-value {
   max-width: 300px;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -11,8 +11,8 @@
   vertical-align: middle;
 }
 
-/* Select2 4.1+: text lives in a dedicated span */
-::ng-deep lib-doc-dropdown .select2-selection__choice__display {
+/* Selected value label */
+::ng-deep lib-doc-dropdown .ng-value-label {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -22,8 +22,8 @@
 }
 
 /* Apply the same truncation behavior for Cancer Activities selected chips */
-::ng-deep app-cancer-activities-dropdown .select2-selection__choice,
-::ng-deep lib-cancer-activities-dropdown .select2-selection__choice {
+::ng-deep app-cancer-activities-dropdown .ng-value,
+::ng-deep lib-cancer-activities-dropdown .ng-value {
   max-width: 300px;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -32,9 +32,9 @@
   vertical-align: middle;
 }
 
-/* Select2 4.1+ dedicated text span */
-::ng-deep app-cancer-activities-dropdown .select2-selection__choice__display,
-::ng-deep lib-cancer-activities-dropdown .select2-selection__choice__display {
+/* Selected value label */
+::ng-deep app-cancer-activities-dropdown .ng-value-label,
+::ng-deep lib-cancer-activities-dropdown .ng-value-label {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

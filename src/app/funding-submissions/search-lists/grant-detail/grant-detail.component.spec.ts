@@ -1,10 +1,10 @@
 import { ComponentFixture, fakeAsync, flush, flushMicrotasks, TestBed, tick } from '@angular/core/testing';
-import { Component, ComponentRef, createComponent, EnvironmentInjector, NO_ERRORS_SCHEMA } from '@angular/core';
+import { Component, ComponentRef, createComponent, EnvironmentInjector, getDebugNode, NO_ERRORS_SCHEMA } from '@angular/core';
 import { By } from '@angular/platform-browser';
 import { FormsModule } from '@angular/forms';
 import { HttpErrorResponse, HttpHeaders } from '@angular/common/http';
 import { RouterTestingModule } from '@angular/router/testing';
-import { NgSelect2Module } from 'ng-select2';
+import { NgSelectComponent, NgSelectModule } from '@ng-select/ng-select';
 import { BehaviorSubject, EMPTY, NEVER, Observable, of, Subject, throwError } from 'rxjs';
 import { NGXLogger } from 'ngx-logger';
 import { NgbModal, NgbTooltipModule } from '@ng-bootstrap/ng-bootstrap';
@@ -16,11 +16,10 @@ import { roleNames } from '../../../service/role-names';
 import { GrantDetailComponent } from './grant-detail.component';
 import { FundingSubmDropdownLookupService } from '../../funding-subm-dropdown-lookup.service';
 import { DocumentService } from '../../../service/document.service';
-import { UserSelect2ChangeDirective } from '../../user-select2-change.directive';
+import { UserSelectChangeDirective } from '../../user-select-change.directive';
 import { FUNDING_WRITE_RECOVERY_STORAGE, FundingWriteRecoveryService } from '../../funding-write-recovery.service';
 import { FundingSaveProgressService } from '../../funding-save-progress.service';
 import { MemoryStorage } from '../../testing/memory-storage';
-import { installSelect2 } from '../../testing/install-select2';
 import { DetailPriorityCoordinator } from '../detail-priority-coordinator';
 
 @Component({
@@ -42,7 +41,7 @@ interface RealWidgetFundingService {
   getListDetail(listId: number): Observable<FundingSubmissionListDetailDto>;
 }
 
-describe('FS-2251 standalone real Select2 rendering', () => {
+describe('FS-2251 standalone real ng-select rendering', () => {
   const resolvedDefaults: FundingSubmissionDocPayDefaultsDto = {
     applId: 100, transitionEligible: true, budgetCategories: 'R01R37', budgetCategoriesName: 'R01/R37',
     docNciSelection: 'DOC', annualFundingR01: null, annualOrMyf: 'MYF', annualOrMyfName: 'MYF',
@@ -51,47 +50,37 @@ describe('FS-2251 standalone real Select2 rendering', () => {
   let detailRef: ComponentRef<GrantDetailComponent>;
   let detail: GrantDetailComponent;
   let host: HTMLElement;
-  let jquery: any;
-  let restorePlugin: () => void;
-  let previousJquery: any;
-  let previousDollar: any;
-  let hadJquery: boolean;
-  let hadDollar: boolean;
-  let widgets: Set<HTMLSelectElement>;
   let funding: jasmine.SpyObj<RealWidgetFundingService>;
   let dropdowns: jasmine.SpyObj<FundingSubmDropdownLookupService>;
   let user: jasmine.SpyObj<AppUserSessionService>;
 
   function rememberWidgets(): void {
-    host.querySelectorAll('select.select2-hidden-accessible')
-      .forEach(element => widgets.add(element as HTMLSelectElement));
-  }
-
-  function destroyWidgets(): void {
-    rememberWidgets();
-    widgets.forEach(select => {
-      if (jquery(select).data('select2')) jquery(select).select2('destroy');
+    host.querySelectorAll('ng-select').forEach(element => {
+      expect(getDebugNode(element).injector.get(NgSelectComponent)).toBeTruthy();
     });
   }
 
-  function selectElement(name: string): HTMLSelectElement {
-    const select = host.querySelector(`ng-select2[name="${name}"] select`) as HTMLSelectElement;
-    if (!select || !jquery(select).data('select2')) {
-      throw new Error(`Real Select2 is not initialized for ${name}.`);
-    }
-    widgets.add(select);
-    return select;
+  function destroyWidgets(): void {
+    host.querySelectorAll('ng-select').forEach(element => getDebugNode(element).injector.get(NgSelectComponent).close());
+  }
+
+  function selectComponent(name: string): NgSelectComponent {
+    const element = host.querySelector(`ng-select[name="${name}"]`);
+    if (!element) throw new Error(`ng-select is not rendered for ${name}.`);
+    return getDebugNode(element).injector.get(NgSelectComponent);
+  }
+
+  function selectElement(name: string): { value: string; disabled: boolean } {
+    const select = selectComponent(name);
+    return { value: String(select.selectedValues[0]?.id ?? ''), disabled: select.disabled };
   }
 
   function choose(name: string, text: string): void {
-    const select = selectElement(name);
-    const widget = jquery(select).data('select2');
-    jquery(select).select2('open');
-    const result = Array.from(widget.$dropdown[0].querySelectorAll('.select2-results__option[aria-selected]'))
-      .map(option => option as HTMLElement)
+    selectComponent(name).open();
+    const result = Array.from(host.querySelectorAll(`ng-select[name="${name}"] .ng-option`))
       .find(option => option.textContent.trim() === text) as HTMLElement;
-    if (!result) throw new Error(`No rendered Select2 result "${text}" for ${name}.`);
-    result.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, cancelable: true, button: 0 }));
+    if (!result) throw new Error(`No rendered ng-select option "${text}" for ${name}.`);
+    result.click();
   }
 
   function saveButton(): HTMLButtonElement {
@@ -116,16 +105,6 @@ describe('FS-2251 standalone real Select2 rendering', () => {
   beforeEach(async () => {
     host = undefined;
     detailRef = undefined;
-    restorePlugin = undefined;
-    widgets = new Set<HTMLSelectElement>();
-    jquery = require('jquery');
-    previousJquery = (window as any).jQuery;
-    previousDollar = (window as any).$;
-    hadJquery = Object.prototype.hasOwnProperty.call(window, 'jQuery');
-    hadDollar = Object.prototype.hasOwnProperty.call(window, '$');
-    (window as any).jQuery = jquery;
-    (window as any).$ = jquery;
-    restorePlugin = installSelect2(jquery);
 
     funding = jasmine.createSpyObj('FundingSubmissionsService', [
       'getJustification', 'saveJustificationForm', 'bulkUpdateListGrants', 'getDocPriorityOptions',
@@ -154,8 +133,8 @@ describe('FS-2251 standalone real Select2 rendering', () => {
       key === 'TECH_SUPPORT_EMAIL' ? 'tech-support@example.test' : 'http://grant-viewer/');
 
     await TestBed.configureTestingModule({
-      imports: [FormsModule, RouterTestingModule, NgSelect2Module, NgbTooltipModule],
-      declarations: [GrantDetailComponent, UserSelect2ChangeDirective],
+      imports: [FormsModule, RouterTestingModule, NgSelectModule, NgbTooltipModule],
+      declarations: [GrantDetailComponent, UserSelectChangeDirective],
       schemas: [NO_ERRORS_SCHEMA],
       providers: [
         { provide: FundingSubmissionsService, useValue: funding },
@@ -329,17 +308,12 @@ describe('FS-2251 standalone real Select2 rendering', () => {
 
   afterEach(() => {
     try {
-      if (host) destroyWidgets();
+      if (host && detailRef && !detailRef.hostView.destroyed) destroyWidgets();
     } finally {
       try {
         if (detailRef && !detailRef.hostView.destroyed) detailRef.destroy();
       } finally {
         host?.remove();
-        restorePlugin?.();
-        if (hadJquery) (window as any).jQuery = previousJquery;
-        else delete (window as any).jQuery;
-        if (hadDollar) (window as any).$ = previousDollar;
-        else delete (window as any).$;
       }
     }
   });
@@ -488,8 +462,8 @@ describe('FS-2251 standalone real Select2 rendering', () => {
       startPay();
       expect(detail.docFundingListCor).toBeTrue();
       expect(detail.OEFIACertifier).toBe(dualRole);
-      expect(host.querySelector('ng-select2[name="annualOrMyf"]')).toBeNull();
-      expect(host.querySelector('ng-select2[name="budgetCategories"]')).toBeNull();
+      expect(host.querySelector('ng-select[name="annualOrMyf"]')).toBeNull();
+      expect(host.querySelector('ng-select[name="budgetCategories"]')).toBeNull();
       expect(host.textContent).toContain('MYF');
       expect(host.textContent).toContain('R01/R37');
       choose('annualFundingR01', 'Yes');
@@ -636,8 +610,8 @@ describe('GrantDetailComponent', () => {
     } as any));
 
     await TestBed.configureTestingModule({
-      imports: [FormsModule, RouterTestingModule, NgSelect2Module, NgbTooltipModule],
-      declarations: [GrantDetailComponent, UserSelect2ChangeDirective, BoundGrantDetailHost],
+      imports: [FormsModule, RouterTestingModule, NgSelectModule, NgbTooltipModule],
+      declarations: [GrantDetailComponent, UserSelectChangeDirective, BoundGrantDetailHost],
       schemas: [NO_ERRORS_SCHEMA],
       providers: [
         { provide: FundingSubmissionsService, useValue: fundingSubmissionsServiceSpy },
@@ -689,16 +663,17 @@ describe('GrantDetailComponent', () => {
 
     it('shows only the two Director controls with saved values and Save and Cancel', () => {
       expect(component.nciDirector).toBeTrue();
-      expect(fixture.nativeElement.querySelector('ng-select2[name="nciDecision"]')).toBeTruthy();
+      expect(fixture.nativeElement.querySelector('ng-select[name="nciDecision"]')).toBeTruthy();
       expect(fixture.nativeElement.querySelector('textarea[name="directorNotes"]')).toBeTruthy();
       expect(component.formModel.nciDecision).toBe('Approve');
       expect(component.formModel.directorNotes).toBe('Saved director note');
       expect(component.nciDecisionOptions).toEqual([
         { id: 'Approve', text: 'Approve' }, { id: 'Hold', text: 'On Hold' }, { id: 'Rejected', text: 'Reject' }
       ]);
-      expect(fixture.nativeElement.querySelectorAll('ng-select2').length).toBe(1);
+      expect(fixture.nativeElement.querySelectorAll('ng-select').length).toBe(1);
       expect(fixture.nativeElement.querySelectorAll('textarea').length).toBe(1);
-      expect(fixture.nativeElement.querySelectorAll('input').length).toBe(0);
+      expect(Array.from(fixture.nativeElement.querySelectorAll('input'))
+        .filter((input: HTMLInputElement) => !input.closest('ng-select')).length).toBe(0);
       const buttons = Array.from(fixture.nativeElement.querySelectorAll('button'))
         .map((button: HTMLButtonElement) => button.textContent.trim());
       expect(buttons).toContain('Save');
@@ -715,9 +690,10 @@ describe('GrantDetailComponent', () => {
       });
       component.justificationDocuments = [{ id: 123, docFilename: 'saved.pdf' }];
       fixture.detectChanges();
-      expect(fixture.nativeElement.querySelectorAll('ng-select2').length).toBe(1);
+      expect(fixture.nativeElement.querySelectorAll('ng-select').length).toBe(1);
       expect(fixture.nativeElement.querySelectorAll('textarea').length).toBe(1);
-      expect(fixture.nativeElement.querySelectorAll('input').length).toBe(0);
+      expect(Array.from(fixture.nativeElement.querySelectorAll('input'))
+        .filter((input: HTMLInputElement) => !input.closest('ng-select')).length).toBe(0);
       for (const text of ['Saved DOC note', 'Saved OEFIA note', 'Saved justification', 'saved.pdf', 'Saved budget category', 'Annual', '$90,000', '10%']) {
         expect(fixture.nativeElement.textContent).toContain(text);
       }
@@ -766,7 +742,7 @@ describe('GrantDetailComponent', () => {
         fixture.detectChanges();
 
         expect(component.nciDirector).toBeFalse();
-        expect(fixture.nativeElement.querySelector('ng-select2[name="nciDecision"]')).toBeNull();
+        expect(fixture.nativeElement.querySelector('ng-select[name="nciDecision"]')).toBeNull();
         expect(fixture.nativeElement.querySelector('textarea[name="directorNotes"]')).toBeNull();
         expect(fixture.nativeElement.textContent).toContain('Saved director note');
         expect(fixture.nativeElement.textContent).toContain('Approve');
@@ -1044,8 +1020,8 @@ describe('GrantDetailComponent', () => {
       expect(component.annualOrMyfDisplay).toBe('MYF');
       expect(fixture.nativeElement.textContent).toContain('R01/R37');
       expect(fixture.nativeElement.textContent).toContain('MYF');
-      expect(fixture.nativeElement.querySelector('ng-select2[name="budgetCategories"]')).toBeNull();
-      expect(fixture.nativeElement.querySelector('ng-select2[name="annualOrMyf"]')).toBeNull();
+      expect(fixture.nativeElement.querySelector('ng-select[name="budgetCategories"]')).toBeNull();
+      expect(fixture.nativeElement.querySelector('ng-select[name="annualOrMyf"]')).toBeNull();
       expect(component.yesNoOptions.map(option => option.id)).toEqual(['Yes', 'No']);
       expect(component.hasSaveValidationErrors).toBeFalse();
     });
@@ -1120,7 +1096,7 @@ describe('GrantDetailComponent', () => {
       expect(component.formModel.annualFundingR01).toBeNull();
     });
 
-    it('does not mistake unchanged Select2 binding emissions for newer selections', () => {
+    it('does not mistake unchanged ng-select binding emissions for newer selections', () => {
       choosePay();
       component.onDocPaySelectionChange('docNciSelection');
       component.onDocPaySelectionChange('annualFundingR01');
@@ -1194,7 +1170,7 @@ describe('GrantDetailComponent', () => {
         choosePay();
         defaultsResponse.next([resolvedDefaults]);
         expect(component.formModel.annualOrMyf).toBe('MYF Alloc');
-        expect(fixture.nativeElement.querySelector('ng-select2[name="annualOrMyf"]')).toBeNull();
+        expect(fixture.nativeElement.querySelector('ng-select[name="annualOrMyf"]')).toBeNull();
       });
     }
 
@@ -1289,12 +1265,12 @@ describe('GrantDetailComponent', () => {
       fixture.detectChanges();
       expect(component.formModel.docPriority).toBe('1');
       expect(component.docPriorityOptionsLoading).toBeTrue();
-      expect(fixture.nativeElement.querySelector('ng-select2[name="docPriority"]')).toBeNull();
+      expect(fixture.nativeElement.querySelector('ng-select[name="docPriority"]')).toBeNull();
       priorities.next([1, 2, 3]);
       fixture.detectChanges();
       expect(component.docPriorityOptionsError).toBeNull();
       expect(component.formModel.docPriority).toBe('1');
-      expect(fixture.nativeElement.querySelector('ng-select2[name="docPriority"]')).not.toBeNull();
+      expect(fixture.nativeElement.querySelector('ng-select[name="docPriority"]')).not.toBeNull();
       component.onSave();
       expect(fundingSubmissionsServiceSpy.bulkUpdateListGrants.calls.mostRecent().args[0].transitionIntents[0].priorityMode)
         .toBe('AUTO');
@@ -1798,29 +1774,30 @@ describe('GrantDetailComponent', () => {
       { id: '4', text: '4' }, { id: '5', text: '5' }
     ]);
     expect(component.formModel.docPriority).toBe('3');
-    const dropdown = fixture.debugElement.query(By.css('ng-select2[name="docPriority"]'));
+    const dropdown = fixture.debugElement.query(By.css('ng-select[name="docPriority"]'));
     expect(dropdown).not.toBeNull();
-    expect(dropdown.componentInstance.data).toEqual(component.docPriorityOptions);
+    expect(dropdown.componentInstance.items).toEqual(component.docPriorityOptions);
     expect(fixture.nativeElement.querySelector('input[name="docPriority"]')).toBeNull();
   });
 
-  it('updates DOC Priority and validation through the dropdown and preserves its lock', () => {
+  it('updates DOC Priority and validation through the dropdown and preserves its lock', fakeAsync(() => {
     component.ngOnInit();
     getJustificationSubject.next({ justificationText: '' });
     component.onEdit();
-    const dropdown = fixture.debugElement.query(By.css('ng-select2[name="docPriority"]'));
+    const dropdown = fixture.debugElement.query(By.css('ng-select[name="docPriority"]'));
     const validate = spyOn(component, 'onValidationFieldChange').and.callThrough();
 
-    dropdown.triggerEventHandler('appUserSelect2Change', '5');
+    dropdown.triggerEventHandler('appUserSelectChange', '5');
 
     expect(component.formModel.docPriority).toBe('5');
     expect(validate).toHaveBeenCalled();
-    dropdown.triggerEventHandler('appUserSelect2Change', null);
+    dropdown.triggerEventHandler('appUserSelectChange', null);
     expect(component.formModel.docPriority).toBeNull();
     component.doNotPayOefiaLockActive = true;
     fixture.detectChanges();
+    flushMicrotasks();
     expect(dropdown.componentInstance.disabled).toBeTrue();
-  });
+  }));
 
   it('clears stale DOC Priority options and preserves the current value when loading fails', () => {
     fundingSubmissionsServiceSpy.getDocPriorityOptions.and.returnValue(throwError(() => new Error('Unavailable')));
@@ -2382,8 +2359,8 @@ describe('GrantDetailComponent', () => {
       expect(component.budgetCategoryOptionsForForm).toEqual([
         { id: 'R01R37', text: 'R01/R37' }, { id: 'ACTCD', text: 'P01' }
       ]);
-      const select = fixture.debugElement.query(By.css('ng-select2[name="budgetCategories"]'));
-      expect(select.componentInstance.data).toEqual(component.budgetCategoryOptionsForForm);
+      const select = fixture.debugElement.query(By.css('ng-select[name="budgetCategories"]'));
+      expect(select.componentInstance.items).toEqual(component.budgetCategoryOptionsForForm);
       expect(fixture.nativeElement.textContent).not.toContain('Loading Budget Categories');
       expect(component.formModel.budgetCategories).toBe('ACTCD');
       expect(component.hasUnsavedChanges()).toBeFalse();
@@ -2406,7 +2383,7 @@ describe('GrantDetailComponent', () => {
       expect(component.formModel.budgetCategories).toBe('ACTCD');
       expect(component.budgetCategoryOptionsForForm[0].text).toBe('ACTCD (unresolved)');
 
-      const retryButton = fixture.nativeElement.querySelector('ng-select2[name="budgetCategories"]').parentElement
+      const retryButton = fixture.nativeElement.querySelector('ng-select[name="budgetCategories"]').parentElement
         .querySelector('button') as HTMLButtonElement;
       retryButton.click();
       flushMicrotasks();
@@ -2439,8 +2416,8 @@ describe('GrantDetailComponent', () => {
       expect(fundingSubmissionsServiceSpy.getBudgetCategoryOptions.calls.allArgs()).toEqual([[100], [200]]);
       expect(component.budgetCategoryOptionsForForm).toEqual([{ id: 'ACTCD', text: 'R01' }]);
       expect(component.formModel.budgetCategories).toBe('ACTCD');
-      const select = fixture.debugElement.query(By.css('ng-select2[name="budgetCategories"]'));
-      expect(select.componentInstance.data).toEqual([{ id: 'ACTCD', text: 'R01' }]);
+      const select = fixture.debugElement.query(By.css('ng-select[name="budgetCategories"]'));
+      expect(select.componentInstance.items).toEqual([{ id: 'ACTCD', text: 'R01' }]);
     }));
 
     it('keeps an unavailable saved code visibly unresolved without replacing it', fakeAsync(() => {
@@ -2694,7 +2671,7 @@ describe('GrantDetailComponent', () => {
 
   // Bulk Edit / Grant Detail CODE-vs-NAME fix (2026-08-25): onEdit() must seed formModel from the
   // grant's budgetCategoryCode (CODE), not the NAME-valued budgetCategories, so it matches the
-  // CODE-keyed budgetCategoryOptions Select2 and can pre-select the correct option.
+  // CODE-keyed budgetCategoryOptions ng-select and can pre-select the correct option.
   // Display CODE vs NAME Reconciliation (2026-08-25): Grant Detail's read-only "DOC Decision"
   // span must resolve the raw CODE to its NAME via getDocDecisionDisplay(), falling back to the
   // raw code for an unresolvable value, exactly like the docDecision DataTables column renderer
@@ -3764,8 +3741,8 @@ describe('GrantDetailComponent', () => {
           return labelCell.nextElementSibling.textContent.trim();
         };
         component.onEdit();
-        expect(fixture.nativeElement.querySelector('ng-select2[name="budgetCategories"]')).toBeNull();
-        expect(fixture.nativeElement.querySelector('ng-select2[name="annualOrMyf"]')).toBeNull();
+        expect(fixture.nativeElement.querySelector('ng-select[name="budgetCategories"]')).toBeNull();
+        expect(fixture.nativeElement.querySelector('ng-select[name="annualOrMyf"]')).toBeNull();
         expect(displayedValue('Budget Categories:')).toBe('ESI R37 T4 Board Competing Transition');
         expect(displayedValue('Annual or MYF:')).toBe('Multi-Year Funding');
 
@@ -3908,7 +3885,7 @@ describe('GrantDetailComponent', () => {
       expect(fixture.nativeElement.querySelector('button.btn-primary').disabled).toBeTrue();
     });
 
-    // FS-2679: DOC Priority is a Select2 rather than a text input.
+    // FS-2679: DOC Priority is a ng-select rather than a text input.
     for (const { name, label } of [
       { name: 'docRecReductionPct', label: 'DOC Rec % Red' },
       { name: 'docRecAmt', label: 'DOC Rec $' }

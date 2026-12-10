@@ -1,6 +1,6 @@
 import { AfterViewInit, Component, OnDestroy, OnInit, TemplateRef, ViewChild } from '@angular/core';
-import { Options } from 'select2';
-import { Select2OptionData } from 'ng-select2';
+
+import { DropdownOption } from '../../shared/dropdown-option';
 import { FsPlanControllerService, FundingPlanRfaPaDto, RfaPaNcabDate } from '@cbiit/i2efsws-lib';
 import { NGXLogger } from 'ngx-logger';
 import { FundingPlanNcabDto } from '@cbiit/i2efsws-lib/model/fundingPlanNcabDto';
@@ -37,7 +37,7 @@ class RfaPaEntry {
   selectedNcabDates: string[] | string = [];
   delayedSelectedNcabs:  string[] | string = null;
   rfaPaNumber = '';
-  availableNcabDates: Array<Select2OptionData> = [];
+  availableNcabDates: Array<DropdownOption> = [];
   parent: FundingPlanGrantsSearchCriteriaUI;
   ncabErrors: Array<FundingPlanNcabDto> = [];
   ncabWarnings: Array<FundingPlanNcabDto> = []; // ncabs that have existing COMPLETED funding plan
@@ -117,13 +117,13 @@ class RfaPaEntry {
  */
 class FundingPlanGrantsSearchCriteriaUI {
   rfaPaEntries: Array<RfaPaEntry> = [];
-  ncabMap: Map<string, Array<Select2OptionData>>;
+  ncabMap: Map<string, Array<DropdownOption>>;
   activityCodesMap: Map<string, string>;
-  availableRfaPas: Array<Select2OptionData> = [];
+  availableRfaPas: Array<DropdownOption> = [];
   errActivityCodes: Array<string> = [];
 
   constructor() {
-    this.ncabMap = new Map<string, Array<Select2OptionData>>();
+    this.ncabMap = new Map<string, Array<DropdownOption>>();
     this.activityCodesMap = new Map<string, string>();
     this.rfaPaEntries.push(new RfaPaEntry(this));
   }
@@ -273,7 +273,7 @@ export class PlanStep1Component implements OnInit, AfterViewInit, OnDestroy {
   cannotSelectGrantsTooltip: string = null;
 
   // Options for multiselectable NCAB dropdown
-  ncab_options: Options;
+
   // Internal Search Criteria data including selected and
   // available data (lookups)
   searchCriteria: FundingPlanGrantsSearchCriteriaUI;
@@ -299,23 +299,7 @@ export class PlanStep1Component implements OnInit, AfterViewInit, OnDestroy {
 
     this.navigationModel.showSteps = true;
     this.navigationModel.setStepLinkable(1, true);
-    this.ncab_options = {
-      multiple: true,
-      allowClear: false,
-      templateSelection: (selection, container) => {
-        if (selection && selection.hasOwnProperty('additional')) {
-          const ncabEntry : FundingPlanNcabDto = selection['additional'];
-          if (ncabEntry
-              && ncabEntry.currentPlanStatus != null
-              && ncabEntry.currentPlanStatus != 'COMPLETED'
-              && ncabEntry.currentPlanStatus != 'REJECTED'
-              && ncabEntry.currentPlanStatus != 'CANCELLED') {
-            container.addClass('select2-selection__invalid');
-          }
-        }
-        return selection?.text;
-      }
-    };
+
 
     this.searchCriteria = new FundingPlanGrantsSearchCriteriaUI();
     this._restoreFromModel();
@@ -323,7 +307,7 @@ export class PlanStep1Component implements OnInit, AfterViewInit, OnDestroy {
 
     this.fsPlanControllerService.getRfaPaList().subscribe(
       (result: Array<FundingPlanRfaPaDto>) => {
-        const tmp: Array<Select2OptionData> = [];
+        const tmp: Array<DropdownOption> = [];
 
         const currentFprId = this.planModel.fundingPlanDto?.fprId;
 
@@ -335,7 +319,7 @@ export class PlanStep1Component implements OnInit, AfterViewInit, OnDestroy {
               id: entry.rfaPaNumber,
               text: entry.rfaPaNumber
             });
-            const ncabTmp: Array<Select2OptionData> = [];
+            const ncabTmp: Array<DropdownOption> = [];
             for (const ncabEntry of entry.ncabs) {
               // remove the reference to the current FPRId if exist
               if (currentFprId && ncabEntry.fprId === currentFprId) {

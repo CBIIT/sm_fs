@@ -25,14 +25,14 @@
                         </td>
                         <td>
                         <div *ngIf="editable; else readonly">
-                            <ng-select2
-                            id="specialist{{i}}"
+                            <ng-select appDropdown
+                            labelForId="specialist{{i}}"
                             name="specialist{{i}}"
-                            [allowClear]="true"
-                            [data] = "specialists"
+                            [clearable]="true"
+                            bindLabel="text" bindValue="id" [items] = "specialists"
                             [(ngModel)]= "grant.pfrSpecNpeId"
                             #specialist="ngModel">
-                            </ng-select2>
+                            </ng-select>
                         </div>
                         <ng-template #readonly>
                             <a href="mailto: {{grant.pfrSpecEmailAddress}}">{{grant.pfrSpecFullName}}</a>

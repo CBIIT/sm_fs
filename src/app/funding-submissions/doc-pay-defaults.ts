@@ -4,7 +4,7 @@ import {
   FundingSubmissionDocPayDefaultsDto,
   FundingSubmissionTransitionIntentDto
 } from '@cbiit/i2efsws-lib';
-import { Select2OptionData } from 'ng-select2';
+import { DropdownOption } from '../shared/dropdown-option';
 
 export const DOC_PAY_SELECTION_FIELDS = [
   'budgetCategories', 'docNciSelection', 'annualFundingR01', 'annualOrMyf'
@@ -105,7 +105,7 @@ export function isBlankSelection(value: unknown): boolean {
   return selection == null || String(selection).trim() === '';
 }
 
-export function isPayDecision(value: unknown, options: Select2OptionData[]): boolean {
+export function isPayDecision(value: unknown, options: DropdownOption[]): boolean {
   const selection = Array.isArray(value) ? value[0] : value;
   const option = options.find(item => String(item.id) === String(selection));
   return String(option?.text ?? selection ?? '').trim().toLowerCase() === 'pay';

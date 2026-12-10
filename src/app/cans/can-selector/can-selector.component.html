@@ -3,15 +3,15 @@
 <ng-template #edit>
   <form #canForm="ngForm">
   <div class="form-group">
-      <ng-select2
-        [allowClear]="true"
+      <ng-select appDropdown
+        [clearable]="true"
         [name]="'can_sparkle'"
-        [data]="data"
+        bindLabel="text" bindValue="id" [items]="data"
         [(ngModel)]="selectedValue"
         [required]="canRequired"
         (ngModelChange)="onModelChange()"
         #canSelect="ngModel">
-      </ng-select2>
+      </ng-select>
       <div class="text-danger mt-1" *ngIf="canRequired && (canSelect.errors?.required)">
         Error: Missing CAN for one or more funding sources.
       </div>

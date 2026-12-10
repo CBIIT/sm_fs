@@ -1,16 +1,15 @@
 import { Component, EventEmitter, Input, OnInit, Output } from '@angular/core';
 import { FsLookupControllerService, FsRequestControllerService } from '@cbiit/i2efsws-lib';
-import 'select2';
 import { UserService } from '@cbiit/i2ecui-lib';
 import { RequestModel } from '../../model/request/request-model';
 import { openNewWindow } from '../../utils/utils';
 import { NGXLogger } from 'ngx-logger';
-import { Select2OptionData } from 'ng-select2';
+import { DropdownOption } from '../../shared/dropdown-option';
 import { FundingRequestTypeRulesDto } from '@cbiit/i2efsws-lib/model/fundingRequestTypeRulesDto';
 import { FundingRequestTypes, INITIAL_PAY_TYPES } from '../../model/request/funding-request-types';
 import { Alert } from '../../alert-billboard/alert';
 import { ControlContainer, NgForm } from '@angular/forms';
-import { Options } from 'select2';
+
 
 
 @Component({
@@ -25,8 +24,8 @@ export class FundingRequestTypeComponent implements OnInit {
   @Input() parentForm: NgForm;
   alerts: Alert[] = [];
   public requestTypes: FundingRequestTypeRulesDto[] = [];
-  data: Array<Select2OptionData>;
-  options: Options;
+  data: Array<DropdownOption>;
+
   clearableTypes = [
     FundingRequestTypes.SKIP,
     FundingRequestTypes.SKIP__NCI_RFA,
@@ -118,10 +117,7 @@ export class FundingRequestTypeComponent implements OnInit {
   }
 
   ngOnInit(): void {
-    this.options = {
-      templateResult: this.templateResult.bind(this),
-      templateSelection: this.templateSelection.bind(this)
-    };
+
 
     this.evoke(this.filter).subscribe(
       result => {
@@ -139,36 +135,16 @@ export class FundingRequestTypeComponent implements OnInit {
       });
   }
 
-  templateResult(state: Select2OptionData): JQuery | string {
-    if (!state.id) {
-      return state.text;
-    }
-    if (state.additional?.nestedChild) {
-      const rest = $('<span class="lvl3" style="padding-left:1.2em;">').text(state.text);
-      // this.logger.debug(rest.clone().wrap('<div>').parent().html());
-      return rest;
-    }
-    if (state.additional.nestedParent) {
-      const rest = $('<span class="lvl2 parent" style="padding-left:.6em;">').text(state.text);
-      // this.logger.debug(rest.clone().wrap('<div>').parent().html());
-      return rest;
-    }
-    return state.text;
-  }
 
-  templateSelection(state: Select2OptionData): JQuery | string {
-    if (!state.id) {
-      return state.text;
-    }
-    return state.text;
-  }
+
+
 
   prepareData(list: FundingRequestTypeRulesDto[]): void {
-    const allParents = new Array<Select2OptionData>();
+    const allParents = new Array<DropdownOption>();
     const intermediateParents = new Array<number>();
-    const nestedOptions = new Array<Select2OptionData>();
-    const children = new Map<number, Select2OptionData[]>();
-    let tmp: Select2OptionData;
+    const nestedOptions = new Array<DropdownOption>();
+    const children = new Map<number, DropdownOption[]>();
+    let tmp: DropdownOption;
     list.forEach(t => {
       tmp = {
         id: String(t.id),
@@ -184,7 +160,7 @@ export class FundingRequestTypeComponent implements OnInit {
         }
         const c = children.get(t.id);
         if (!c) {
-          children.set(t.id, new Array<Select2OptionData>());
+          children.set(t.id, new Array<DropdownOption>());
         }
       }
       // if (t.parentFrtId) { // TODO: Nested optgroups in both places
@@ -198,7 +174,7 @@ export class FundingRequestTypeComponent implements OnInit {
       }
     });
 
-    this.data = new Array<Select2OptionData>();
+    this.data = new Array<DropdownOption>();
 
     allParents.forEach(r => {
       const c = children.get(Number(r.id));
@@ -231,6 +207,9 @@ export class FundingRequestTypeComponent implements OnInit {
         this.data.splice(tmpIndex + 1, 0, n);
       }
     });
+    this.data = this.data.flatMap(option => option.children?.length
+      ? [{ ...option, children: undefined, disabled: true, additional: { ...option.additional, heading: true } }, ...option.children]
+      : [option]);
   }
 
   evoke(filter): any {
