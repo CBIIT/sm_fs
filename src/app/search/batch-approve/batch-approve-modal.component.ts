@@ -4,7 +4,7 @@ import {
   ApprovedPlan,
   BatchApprovalDto,
   FsPlanWorkflowControllerService,
-  FsWorkflowControllerService,
+  FundingRequestWorkflowService,
   FundingPlanQueryDto,
   FundingRequestQueryDto
 } from '@cbiit/i2efsws-lib';
@@ -57,7 +57,7 @@ export class BatchApproveModalComponent implements OnInit {
   batchApproveSuccess = false;
   disableSubmit = false;
   constructor(private modalService: NgbModal,
-              private fsWorkflowService: FsWorkflowControllerService,
+              private fsWorkflowService: FundingRequestWorkflowService,
               private fsPlanWorkflowService: FsPlanWorkflowControllerService,
               private userSessionService: AppUserSessionService,
               private propertiesService: AppPropertiesService,

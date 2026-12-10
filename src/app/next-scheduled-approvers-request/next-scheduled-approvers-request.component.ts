@@ -3,7 +3,7 @@ import { RequestModel } from '../model/request/request-model';
 import { Options } from 'select2';
 import { AppUserSessionService } from '../service/app-user-session.service';
 import { CdkDragDrop } from '@angular/cdk/drag-drop';
-import { FsWorkflowControllerService, FundingReqApproversDto } from '@cbiit/i2efsws-lib';
+import { FundingRequestWorkflowService, FundingReqApproversDto } from '@cbiit/i2efsws-lib';
 import { NGXLogger } from 'ngx-logger';
 
 const approverMap = new Map<number, any>();
@@ -47,7 +47,7 @@ export class NextScheduledApproversRequestComponent implements OnInit {
 
   constructor(public requestModel: RequestModel,
               private userSessionService: AppUserSessionService,
-              private workflowControllerService: FsWorkflowControllerService,
+              private workflowControllerService: FundingRequestWorkflowService,
               private logger: NGXLogger) {
   }
   storeData(data: any): any {

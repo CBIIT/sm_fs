@@ -1,7 +1,7 @@
 import { Component, EventEmitter, Input, OnDestroy, OnInit, Output, ViewChild } from '@angular/core';
 import {
   FsRequestControllerService,
-  FsWorkflowControllerService,
+  FundingRequestWorkflowService,
   FundingPlanQueryDto,
   FundingReqStatusHistoryDto,
   WorkflowTaskDto
@@ -108,7 +108,7 @@ export class WorkflowComponent implements OnInit, OnDestroy {
   }
 
   constructor(private requestIntegrationService: FundingRequestIntegrationService,
-              private workflowService: FsWorkflowControllerService,
+              private workflowService: FundingRequestWorkflowService,
               private requestService: FsRequestControllerService,
               private userSessionService: AppUserSessionService,
               public requestModel: RequestModel,
@@ -476,7 +476,7 @@ export class WorkflowComponent implements OnInit, OnDestroy {
   fetchCompletedPfr(): void {
     if (this.workflowModel.isUserNextInChain && this.workflowModel.lastInChain) {
       this.workflowService.getCompletedPlan( this.requestModel.requestDto.frqId).subscribe(
-        result => this.completedPfrs = result,
+        result => this.completedPfrs = Array.isArray(result) ? result : result ? [result] : [],
         error => {
           this.logger.error('calling getCompletedPFRs failed ', error);
         }

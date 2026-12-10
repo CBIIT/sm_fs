@@ -4,7 +4,7 @@ import { RequestModel } from '../../model/request/request-model';
 import {AppPropertiesService, LoaderService} from '@cbiit/i2ecui-lib';
 import {
   FsRequestControllerService,
-  FsWorkflowControllerService,
+  FundingRequestWorkflowService,
   FundingPlanDto,
   FundingReqApproversDto,
   FundingReqStatusHistoryDto,
@@ -90,7 +90,7 @@ export class Step4Component implements OnInit, OnDestroy, AfterViewInit {
               private requestIntegrationService: FundingRequestIntegrationService,
               private changeDetection: ChangeDetectorRef,
               private logger: NGXLogger,
-              private fsWorkflowControllerService: FsWorkflowControllerService,
+              private fsWorkflowControllerService: FundingRequestWorkflowService,
               private cancerActivityService: CancerActivityControllerService,
               private workflowModel: WorkflowModel,
               private navigationModel: NavigationStepModel,

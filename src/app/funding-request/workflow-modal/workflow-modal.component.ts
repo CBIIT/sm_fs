@@ -1,6 +1,6 @@
 import { Component, Input, OnInit, TemplateRef, ViewChild } from '@angular/core';
 import { NgForm } from '@angular/forms';
-import { FsPlanWorkflowControllerService, FsWorkflowControllerService, WorkflowTaskDto } from '@cbiit/i2efsws-lib';
+import { FsPlanWorkflowControllerService, FundingRequestWorkflowService, WorkflowTaskDto } from '@cbiit/i2efsws-lib';
 import { NgbModal, NgbModalRef } from '@ng-bootstrap/ng-bootstrap';
 import { NGXLogger } from 'ngx-logger';
 import { Observable } from 'rxjs';
@@ -30,7 +30,7 @@ export class WorkflowModalComponent implements OnInit {
   constructor(private modalService: NgbModal,
               private requestModel: RequestModel,
               private planModel: PlanModel,
-              private fsWorkflowService: FsWorkflowControllerService,
+              private fsWorkflowService: FundingRequestWorkflowService,
               private fsPlanWorkflowService: FsPlanWorkflowControllerService,
               private userSessionService: AppUserSessionService,
               private logger: NGXLogger) { }

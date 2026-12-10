@@ -1,7 +1,7 @@
 import { Injectable } from '@angular/core';
 import {
   FsPlanWorkflowControllerService,
-  FsWorkflowControllerService,
+  FundingRequestWorkflowService,
   FundingReqApproversDto,
 } from '@cbiit/i2efsws-lib';
 import { I2ERoles } from '@cbiit/i2ecommonws-lib';
@@ -60,7 +60,7 @@ export class WorkflowModel {
   constructor(
     public requestModel: RequestModel,
     private userSessionService: AppUserSessionService,
-    private workflowControllerService: FsWorkflowControllerService,
+    private workflowControllerService: FundingRequestWorkflowService,
     private planWorkflowControllerService: FsPlanWorkflowControllerService,
     private requestIntegrationService: FundingRequestIntegrationService,
     private logger: NGXLogger
@@ -170,7 +170,7 @@ export class WorkflowModel {
   initialize(): void {
     this.workflowControllerService.getRequestApprovers(this.requestModel.requestDto.frqId).subscribe(
       (result) => {
-        this.processApproversResult(result);
+        this.processApproversResult(Array.isArray(result) ? result : result ? [result] : []);
         this.requestIntegrationService.approverInitializationEmitter.next();
       },
       (error) => {
@@ -350,7 +350,7 @@ export class WorkflowModel {
     this.workflowControllerService.getApproverDesignees(approver.approverLdap).subscribe(
       (result) => {
         this.logger.debug('received designees', result);
-        approver.designees = result;
+        approver.designees = Array.isArray(result) ? result : result ? [result] : [];
       },
       (errorResponse) => {
         this.logger.error('retrieve designess failed, http response is', errorResponse);

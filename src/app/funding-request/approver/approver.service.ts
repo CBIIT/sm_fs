@@ -1,5 +1,5 @@
 import { Injectable } from '@angular/core';
-import { FsWorkflowControllerService } from '@cbiit/i2efsws-lib';
+import { FundingRequestWorkflowService } from '@cbiit/i2efsws-lib';
 import { NGXLogger } from 'ngx-logger';
 import { RequestModel } from 'src/app/model/request/request-model';
 
@@ -9,7 +9,7 @@ import { RequestModel } from 'src/app/model/request/request-model';
 export class RequestApproverService {
 
   constructor(public requestModel: RequestModel,
-              private workflowControllerService: FsWorkflowControllerService,
+              private workflowControllerService: FundingRequestWorkflowService,
               private logger: NGXLogger) { }
 
   checkCreateApprovers(): Promise<void> {

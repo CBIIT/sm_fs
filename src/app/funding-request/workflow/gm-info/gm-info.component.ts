@@ -2,7 +2,7 @@ import { Component, Input, OnDestroy, OnInit, ViewChild } from '@angular/core';
 import { NgForm } from '@angular/forms';
 import {
   FsLookupControllerService,
-  FsWorkflowControllerService,
+  FundingRequestWorkflowService,
   GmActiveSpecialistsDto,
   GmInfoDto
 } from '@cbiit/i2efsws-lib';
@@ -30,7 +30,7 @@ export class GmInfoComponent implements OnInit, OnDestroy {
 
   isApprovalAction = false;
 
-  constructor(private workflowService: FsWorkflowControllerService,
+  constructor(private workflowService: FundingRequestWorkflowService,
               private requestModel: RequestModel,
               private workflowModel: WorkflowModel,
               private lookupService: FsLookupControllerService,
