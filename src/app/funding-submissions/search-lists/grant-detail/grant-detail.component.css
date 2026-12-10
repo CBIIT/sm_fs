@@ -6,6 +6,21 @@
   width: 98%
 }
 
+.detail-grid-table.detail-grid-readonly {
+  table-layout: fixed;
+  width: 100%;
+}
+
+.detail-grid-readonly .detail-grid-col {
+  width: 12.5%;
+}
+
+.detail-grid-readonly td {
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 .save-success-row {
   width: 98%;
 }

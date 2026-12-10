@@ -184,6 +184,40 @@ describe('FS-2251 standalone real Select2 rendering', () => {
     };
   });
 
+  it('uses equal columns only in read-only mode at desktop and narrow widths', fakeAsync(() => {
+    host.style.display = 'block';
+    detail.data.projectTitle = 'A long project title that should wrap within its column';
+    detailRef.changeDetectorRef.detectChanges();
+    flushMicrotasks();
+    const table = host.querySelector('.detail-grid-table') as HTMLTableElement;
+
+    for (const width of [1200, 600]) {
+      host.style.width = `${width}px`;
+      expect(table.classList.contains('detail-grid-readonly')).toBeTrue();
+      expect(getComputedStyle(table).tableLayout).toBe('fixed');
+      const cells = Array.from(table.tBodies[0].rows[0].cells);
+      const columnWidth = cells[0].getBoundingClientRect().width;
+      expect(columnWidth).toBeGreaterThan(0);
+      cells.forEach(cell => expect(Math.abs(cell.getBoundingClientRect().width - columnWidth)).toBeLessThan(1));
+    }
+
+    for (const director of [false, true]) {
+      detail.nciDirector = director;
+      detail.isEditMode = true;
+      detailRef.changeDetectorRef.detectChanges();
+      flushMicrotasks();
+      rememberWidgets();
+      expect(table.classList.contains('detail-grid-readonly')).toBeFalse();
+      expect(getComputedStyle(table).tableLayout).toBe('auto');
+      destroyWidgets();
+      detail.isEditMode = false;
+      detailRef.changeDetectorRef.detectChanges();
+      flushMicrotasks();
+      expect(table.classList.contains('detail-grid-readonly')).toBeTrue();
+    }
+    flush();
+  }));
+
   it('sends Hold selected in the real NCI Decision widget with newly entered Director Notes', fakeAsync(() => {
     user.hasRole.and.callFake(role => role === roleNames.NCI_DIRECTOR);
     detail.data = {

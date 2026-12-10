@@ -23,7 +23,7 @@
   </div>
   <form #detailForm="ngForm">
     <div class="grid-container mt-2 me-2">
-      <table class="table table-sm table-borderless table-striped detail-grid-table">
+      <table class="table table-sm table-borderless table-striped detail-grid-table" [class.detail-grid-readonly]="!isEditMode">
         <colgroup>
           <col span="8" class="detail-grid-col">
         </colgroup>
