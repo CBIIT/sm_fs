@@ -1,0 +1,17 @@
+# Sends an email notification to a configured list of users whenever code is pushed.
+# The logic and email settings (SMTP server, sender, recipients) live in the shared
+# reusable workflow in CBIIT/sm_shared_components.
+name: Push Email Notification
+run-name: Push notification for ${{ github.ref_name }} by ${{ github.actor }}
+
+on:
+  push:
+    branches:
+      - '**'
+
+permissions:
+  contents: read
+
+jobs:
+  notify:
+    uses: CBIIT/sm_i2e_common_pom/.github/workflows/push-email-notification.yml@master
